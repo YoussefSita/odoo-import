@@ -1,0 +1,1042 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Client Excel to Odoo</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Spectral:wght@500&family=Noto+Sans+Arabic:wght@400;500&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a calm, exact work tool: say what was found, then let you fix it.
+   IDEA: a customs form: every client column gets stamped with its Odoo destination.
+   PICTURE: two drop slots side by side, then the live matching table and preview.
+   COLOUR and TYPE: white, ink #14110f, ultramarine #1d2bd8, cool grey; Spectral titles, Inter + Noto Arabic body.
+   LAYOUT: one column up to 1100px; files, matching, warnings, preview, sticky download bar. */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0d0e18);--ink:light-dark(#14110f,#eceaf2);--mut:light-dark(#5d6170,#9a9db0);--line:light-dark(#dfe1e8,#2a2c40);--soft:light-dark(#f4f5f9,#151729);--acc:light-dark(#1d2bd8,#8d97ff);--accInk:light-dark(#ffffff,#0d0e18);--bad:light-dark(#b42318,#ff8a80);--ok:light-dark(#11734a,#6fd3a2)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,"Noto Sans Arabic",system-ui,sans-serif;overflow-x:clip}
+.wrap{max-width:1100px;margin:0 auto;padding:clamp(24px,4vw,56px) max(5vw,16px)}
+h1{font:500 clamp(32px,5vw,46px)/1.05 Spectral,Georgia,serif;margin:0 0 10px;text-wrap:balance}
+h2{font:600 18px/1.3 Inter,sans-serif;margin:0 0 12px}
+.lead{color:var(--mut);margin:0 0 26px;max-width:68ch}
+.drops{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:16px}
+.drop{display:flex;flex-direction:column;justify-content:center;gap:4px;min-height:190px;border:2px dashed var(--acc);border-radius:14px;background:var(--soft);padding:22px;cursor:pointer;transition:background .2s}
+.drop.over{background:color-mix(in srgb,var(--acc) 12%,var(--bg))}
+.drop.done{border-style:solid;border-color:var(--ok)}
+.drop .num{font:500 15px Inter;color:var(--acc)}
+.drop b{font-size:19px}
+.drop span{color:var(--mut);font-size:15px}
+.drop .got{color:var(--ok);font-weight:600;font-size:15px;overflow-wrap:anywhere}
+.drop .chips{display:flex;flex-wrap:wrap;gap:5px;margin-top:6px}
+.chip{font-size:12px;padding:2px 8px;border-radius:99px;background:var(--bg);border:1px solid var(--line)}
+.linkbtn{background:none;border:0;padding:0;min-height:0;color:var(--acc);font:500 14px Inter;text-decoration:underline;cursor:pointer;align-self:flex-start;margin-top:6px}
+.drop:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.status{margin:16px 0 0;min-height:24px;color:var(--mut)}
+.status.err{color:var(--bad)}
+section{margin-top:34px;padding-top:26px;border-top:1px solid var(--line)}
+.hidden{display:none!important}
+.stats{display:flex;flex-wrap:wrap;gap:12px 34px;margin-bottom:18px}
+.stat b{display:block;font:500 34px/1.1 Spectral,serif;font-variant-numeric:tabular-nums}
+.stat span{color:var(--mut);font-size:14px}
+.row{display:flex;flex-wrap:wrap;gap:14px 22px;align-items:end}
+label.f{display:flex;flex-direction:column;gap:5px;font-size:14px;color:var(--mut)}
+input[type=text],input[type=number],select{font:16px Inter,"Noto Sans Arabic",sans-serif;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:9px 11px;min-height:44px}
+input[type=number]{width:110px}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:start;padding:9px 10px;border-bottom:1px solid var(--line);vertical-align:middle}
+th{font-weight:600;font-size:13px;color:var(--mut)}
+td.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.map .sel{display:flex;align-items:center;gap:8px}.map select{flex:1;min-width:170px}.map .sel .tag{margin:0}
+.map td.ex{color:var(--mut);max-width:240px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.map tr.off td:not(:first-child):not(:nth-child(3)){opacity:.55}
+.map tr.reqmiss td{background:color-mix(in srgb,var(--bad) 7%,transparent)}
+.chk{width:22px;height:22px;accent-color:var(--acc);vertical-align:middle}
+.tag{display:inline-block;font-size:12px;padding:2px 8px;border-radius:99px;margin-inline-start:6px;background:color-mix(in srgb,var(--acc) 14%,transparent);color:var(--acc)}
+.tag.auto{background:color-mix(in srgb,var(--ok) 14%,transparent);color:var(--ok)}
+.tag.kind{background:var(--soft);color:var(--mut);border:1px solid var(--line)}
+.tag.req{background:color-mix(in srgb,var(--bad) 12%,transparent);color:var(--bad)}
+.x{background:none;border:0;color:var(--mut);min-height:32px;padding:0 8px;font-size:20px;line-height:1;cursor:pointer}
+.extra{margin-top:16px;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.extra button{min-height:38px;padding:0 12px;font-size:14px;font-weight:500}
+.scroll{overflow-x:auto}
+.prev img{width:56px;height:56px;object-fit:contain;background:#fff;border:1px solid var(--line);border-radius:6px;display:block}
+.prev td{max-width:240px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.miss{color:var(--bad);font-size:13px;font-weight:500}
+.ask{margin-top:22px;border:2px solid var(--bad);border-radius:12px;padding:18px 20px;background:color-mix(in srgb,var(--bad) 6%,var(--bg))}
+.ask h3{margin:0 0 6px;font:600 17px/1.35 Inter,sans-serif;color:var(--bad)}
+.ask p{margin:0 0 12px}
+.ask ul{margin:0 0 14px;padding-inline-start:20px;max-height:200px;overflow:auto;font-size:14px}
+.ask .btns{display:flex;flex-wrap:wrap;gap:10px}
+.ask.done{border-color:var(--line);background:var(--soft)}
+.ask.done h3{color:var(--ink)}
+tr.noname td{background:color-mix(in srgb,var(--bad) 7%,transparent)}
+tr.skipped td{opacity:.45;text-decoration:line-through}
+.ask.info{border-color:var(--line);border-width:1px;background:var(--soft)}.ask.info h3{color:var(--ink)}
+td.badv{color:var(--bad);font-weight:600}td.fixv{text-decoration:underline dotted var(--ok) 2px;text-underline-offset:3px}td.dupv{color:var(--bad);text-decoration:underline wavy}
+.tag.guess{background:color-mix(in srgb,#c77700 16%,transparent);color:light-dark(#8a5300,#ffc266)}
+.bar{position:sticky;bottom:0;background:var(--bg);border-top:1px solid var(--line);margin-top:26px;padding:14px 0;display:flex;flex-wrap:wrap;gap:12px 18px;align-items:center}
+button{font:600 16px Inter,sans-serif;min-height:46px;padding:0 22px;border-radius:10px;border:0;background:var(--acc);color:var(--accInk);cursor:pointer}
+button.ghost{background:transparent;color:var(--acc);border:1px solid var(--acc)}
+button:disabled{opacity:.5;cursor:progress}
+.note{font-size:14px;color:var(--mut)}
+.help li{margin-bottom:6px}
+.tabs{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0 8px}
+.tab{display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-height:56px;padding:8px 14px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font:500 15px Inter,"Noto Sans Arabic",sans-serif;text-align:start}
+.tab[aria-selected=true]{border-color:var(--acc);box-shadow:inset 0 -3px 0 var(--acc)}
+.tab small{font-size:12px;color:var(--mut);font-weight:400}.tab small.ok{color:var(--ok)}.tab small.no{color:var(--bad)}.tab.off{opacity:.55}
+.joins{display:grid;gap:8px;margin-top:14px}
+.join{border:1px solid var(--line);border-radius:10px;padding:10px 14px;background:var(--soft);display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;font-size:14px}
+.join select{min-height:36px;padding:4px 8px;font-size:14px;max-width:240px}.join .st{font-size:13px}
+.sh .used{font-size:12px;color:var(--mut)}
+.drop.opt{border-style:dashed;border-color:var(--line)}.drop.opt.done{border-style:solid;border-color:var(--ok)}
+.rlist{display:flex;flex-direction:column;gap:4px;margin-top:6px}
+.rlist div{display:flex;align-items:center;gap:6px;font-size:13px;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:3px 4px 3px 10px}
+.rlist div span{flex:1;overflow-wrap:anywhere}.rlist .x{min-height:28px;font-size:18px}
+.st{font-size:12px;font-weight:600;white-space:nowrap}.st.ok{color:var(--ok)}.st.no{color:var(--bad)}
+.sug{min-height:30px;padding:0 10px;font-size:13px;font-weight:500;border-radius:99px;margin-top:4px}
+.refsel{font-size:13px;color:var(--mut);margin-inline-start:10px;font-weight:400}.refsel select{min-height:32px;padding:2px 6px;font-size:13px;max-width:260px}
+.shl{display:grid;gap:10px}
+.sh{display:grid;grid-template-columns:minmax(0,1.3fr) auto auto;gap:6px 18px;align-items:center;border:1px solid var(--line);border-radius:12px;padding:12px 16px;background:var(--bg)}
+.sh.on{border-color:var(--acc);box-shadow:inset 4px 0 0 var(--acc)}
+.sh.empty{opacity:.6}
+.shn{display:flex;align-items:center;gap:10px;font-size:16px;cursor:pointer;min-height:40px}
+.shm{color:var(--mut);font-size:14px;white-space:nowrap}
+.shh{display:flex;align-items:center;gap:8px;font-size:14px;color:var(--mut)}.shh input{width:84px;min-height:38px;padding:5px 9px}
+.shc{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:5px}
+@media(max-width:600px){.sh{grid-template-columns:1fr}.shm{white-space:normal}}
+.opts{display:flex;flex-wrap:wrap;gap:10px 26px;margin-top:16px}
+label.c{display:flex;align-items:center;gap:8px;font-size:15px;min-height:44px}
+label.c select{min-height:38px;padding:5px 9px}
+.vt{width:100%;font-size:14px;margin:4px 0 12px}.vt td{padding:4px 8px}.vt input{width:100%;min-height:36px;padding:5px 9px;font-size:15px}
+.vt td:first-child{width:45%}
+details.vg{margin:6px 0}details.vg summary{cursor:pointer;font-weight:600;min-height:32px}
+td.cont{color:var(--mut)}
+@media(max-width:600px){table{font-size:13px}.stat b{font-size:28px}.map th:nth-child(4),.map td.ex{display:none}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<h1>Client Excel → Odoo import file</h1>
+<p class="lead">Load an Odoo import template or export for any model (products, contacts, sales orders, invoices, journal entries, employees…), then the client's Excel. The tool matches the client's columns to the Odoo columns, converts the pictures to base64, cleans messy values, checks for missing mandatory data, repeats and invalid values, and gives you a CSV in the Odoo template's order. Your files stay in this browser and are never uploaded.</p>
+
+<div class="drops">
+  <div id="dropT" class="drop" tabindex="0" role="button" aria-label="Choose the Odoo template">
+    <span class="num">1 · Odoo template</span>
+    <b>Drop an Odoo export or template (.xlsx or .csv)</b>
+    <span id="tInfo">Only its header row is used. Saved for next time.</span>
+    <div id="tChips" class="chips"></div>
+  </div>
+  <div id="dropC" class="drop" tabindex="0" role="button" aria-label="Choose the client Excel file">
+    <span class="num">2 · Client Excel</span>
+    <b>Drop the client's .xlsx file</b>
+    <span id="cInfo">Pictures inside cells or floating over cells are both found.</span>
+  </div>
+  <div id="dropR" class="drop opt" tabindex="0" role="button" aria-label="Choose exports of existing Odoo data">
+    <span class="num">3 · Odoo data (optional)</span>
+    <b>Drop exports of what's already in Odoo</b>
+    <span id="rInfo">Products, customers, units, categories… (.xlsx or .csv, several files allowed). The client's data is checked against them.</span>
+    <div id="rList" class="rlist"></div>
+  </div>
+</div>
+<input id="fileT" type="file" accept=".xlsx,.xlsm,.csv" hidden>
+<input id="fileC" type="file" accept=".xlsx,.xlsm" hidden>
+<input id="fileR" type="file" accept=".xlsx,.xlsm,.csv" multiple hidden>
+<p id="status" class="status" aria-live="polite"></p>
+
+<section id="jobsSec" class="hidden">
+  <h2>Sheets in the Odoo template</h2>
+  <p class="note">Each Odoo sheet is its own import with its own matching, checks and CSV. Pick a sheet to work on it.</p>
+  <div id="jobTabs" class="tabs" role="tablist"></div>
+  <label class="c"><input class="chk" type="checkbox" id="jobInc" checked> <span>Include this sheet in “Download all”</span></label>
+</section>
+
+<section id="sheetsSec" class="hidden">
+  <h2 id="sheetsTitle">Sheets in the client file</h2>
+  <p class="note" id="sheetsNote"></p>
+  <div id="sheetList" class="shl"></div>
+</section>
+
+<section id="setup" class="hidden">
+  <div class="stats">
+    <div class="stat"><b id="sRows">0</b><span>records to import</span></div>
+    <div class="stat"><b id="sImgs">0</b><span>with a picture</span></div>
+    <div class="stat"><b id="sWarn">0</b><span>questions to answer</span></div>
+  </div>
+  <h2>Options</h2>
+  <div class="row">
+    <label class="f">Odoo model<select id="model"></select></label>
+    <label class="f">Client dates<select id="dates"><option value="auto">Detect automatically</option><option value="dmy">Day / Month / Year</option><option value="mdy">Month / Day / Year</option><option value="ymd">Year-Month-Day</option></select></label>
+    <label class="f">Picture size<select id="size">
+      <option value="512">Small, 512 px</option>
+      <option value="1024" selected>Medium, 1024 px (recommended)</option>
+      <option value="1920">Large, 1920 px</option>
+      <option value="0">Original file, unchanged</option>
+    </select></label>
+  </div>
+  <div class="opts">
+    <label class="c" id="linesWrap"><input class="chk" type="checkbox" id="lines"> <span>Group lines under one document, by</span> <select id="lineKey"></select></label>
+    <label class="c"><input class="chk" type="checkbox" id="dupName" checked> <span>Treat repeated names as duplicates</span></label>
+    <label class="c"><input class="chk" type="checkbox" id="bom"> <span>Add a BOM so Excel shows Arabic correctly</span></label>
+  </div>
+  <p class="note" id="modelNote"></p>
+</section>
+
+<section id="mapSec" class="hidden">
+  <h2>Match columns</h2>
+  <p class="note">Each Odoo column takes data from the client column you pick. Odoo columns left on “not imported” are left out of the file. Tick <b>Mandatory</b> for data every record must have. <b>auto</b> means an exact match, <b>check</b> means a close match you should confirm. Your choices are remembered for this template.</p>
+  <div class="scroll"><table class="map"><thead><tr><th>Mandatory</th><th>Odoo column</th><th>Client column</th><th>Example</th><th></th></tr></thead><tbody id="mapBody"></tbody></table></div>
+  <div id="joins" class="joins"></div>
+  <div id="extra" class="extra"></div>
+</section>
+
+<div id="issues" aria-live="polite"></div>
+
+<section id="prevSec" class="hidden">
+  <h2>Preview <span class="note" id="prevNote"></span></h2>
+  <div class="scroll"><table class="prev"><thead id="prevHead"></thead><tbody id="prevBody"></tbody></table></div>
+  <div class="bar">
+    <button id="go">Build &amp; download CSV</button>
+    <button id="goAll" class="hidden">Download all sheets (.zip)</button>
+    <button id="again" class="ghost">Another client file</button>
+    <span id="buildMsg" class="note" aria-live="polite"></span>
+  </div>
+</section>
+
+<section>
+  <h2>Importing the result in Odoo</h2>
+  <ol class="help">
+    <li>Open <b>Inventory</b> or <b>Sales → Products</b>, then <b>⚙ → Import records</b>, and upload the CSV.</li>
+    <li>If Arabic text looks broken, set the encoding to <b>UTF-8</b>. The column names match your template, so Odoo matches them for you.</li>
+    <li>Click <b>Test</b>, then <b>Import</b>. Don't open and re-save the CSV in Excel first: Excel cuts cells longer than 32,767 characters, which breaks the images.</li>
+    <li>To update existing products instead of creating new ones, include the <b>ID</b> column in your template and match it.</li>
+  </ol>
+</section>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<script>
+{
+const $=id=>document.getElementById(id);
+const status=$('status');
+const RELNS='http://schemas.openxmlformats.org/officeDocument/2006/relationships';
+
+/* ---------- Odoo models: default columns, how to recognise a template, document lines ---------- */
+const MODELS=[
+ {id:'product',name:'Products',cols:['Name','Internal Reference','Barcode','Sales Price','Cost','Unit','Product Category','Sales Description','Image'],marks:['sales price','internal reference','product category','barcode','cost','can be sold','product type','image']},
+ {id:'contact',name:'Contacts / Customers / Vendors',cols:['Name','Is a Company','Email','Phone','Mobile','Street','City','Country','Tax ID','Tags','Salesperson'],marks:['email','phone','mobile','street','city','country','tax id','is a company','company type','zip']},
+ {id:'sale',name:'Sales Orders',cols:['Order Reference','Customer','Order Date','Salesperson','Order Lines/Product','Order Lines/Description','Order Lines/Quantity','Order Lines/Unit Price','Order Lines/Discount (%)'],marks:['order lines/product','order date','customer','order reference','order lines/unit price','salesperson'],lines:'Order Lines',key:'Order Reference'},
+ {id:'purchase',name:'Purchase Orders',cols:['Order Reference','Vendor','Order Deadline','Order Lines/Product','Order Lines/Quantity','Order Lines/Unit Price'],marks:['vendor','order deadline','order lines/product','purchase representative','vendor reference'],lines:'Order Lines',key:'Order Reference'},
+ {id:'invoice',name:'Invoices / Bills',cols:['Number','Partner','Invoice/Bill Date','Due Date','Journal','Invoice lines/Product','Invoice lines/Label','Invoice lines/Quantity','Invoice lines/Unit Price','Invoice lines/Taxes'],marks:['invoice lines/product','invoice/bill date','invoice date','due date','invoice lines/unit price','invoice lines/label'],lines:'Invoice lines',key:'Number'},
+ {id:'journal',name:'Journal Entries',cols:['Reference','Date','Journal','Journal Items/Account','Journal Items/Partner','Journal Items/Label','Journal Items/Debit','Journal Items/Credit'],marks:['journal items/account','journal items/debit','journal items/credit','journal','journal items/label'],lines:'Journal Items',key:'Reference'},
+ {id:'quant',name:'Inventory quantities (stock)',cols:['Product','Location','Lot/Serial Number','Counted Quantity'],marks:['counted quantity','location','lot/serial number','inventoried quantity','on hand quantity']},
+ {id:'employee',name:'Employees',cols:['Name','Job Position','Department','Manager','Work Email','Work Phone','Work Mobile'],marks:['job position','department','manager','work email','work phone','coach']},
+ {id:'lead',name:'CRM Leads / Opportunities',cols:['Opportunity','Customer','Email','Phone','Expected Revenue','Salesperson','Stage','Tags'],marks:['opportunity','expected revenue','stage','probability','lead']},
+ {id:'bom',name:'Bills of Materials',cols:['Product','Quantity','Reference','Components/Component','Components/Quantity'],marks:['components/component','components/quantity','bom type'],lines:'Components',key:'Product'},
+ {id:'supplierinfo',name:'Vendor price lists',cols:['Vendor','Product','Price','Quantity','Delivery Lead Time'],marks:['delivery lead time','vendor product code','vendor product name','minimal quantity']},
+ {id:'account',name:'Chart of Accounts',cols:['Code','Account Name','Type','Allow Reconciliation'],marks:['account name','allow reconciliation','account type','code']},
+ {id:'task',name:'Project Tasks',cols:['Title','Project','Assignees','Deadline','Tags','Stage'],marks:['title','project','assignees','deadline','milestone']},
+ {id:'generic',name:'Other model (use the template as is)',cols:['Name']}
+];
+
+/* ---------- known Odoo fields: labels (l), client names (a), kind (k) ---------- */
+const GROUPS=[
+ {l:['name','product name','display name'],a:['الصنف','اسم الصنف','الاسم','اسم المنتج','المنتج','البيان','اسم العميل','اسم المورد','product','item','item name','full name'],k:'name'},
+ {l:['internal reference','default_code'],a:['الكود','كود','كود الصنف','رقم الصنف','الرمز','رقم المنتج','sku','code','item code','product code','ref','part number'],k:'uniq'},
+ {l:['barcode'],a:['الباركود','باركود','بار كود','ean','ean13','upc','gtin'],k:'uniq'},
+ {l:['sales price','list_price','sale price'],a:['السعر','سعر البيع','سعر','سعر الجمهور','سعر المستهلك','price','selling price','retail price'],k:'num'},
+ {l:['cost','standard_price'],a:['التكلفة','سعر التكلفة','سعر الشراء','الكلفة','cost price','purchase price','buy price'],k:'num'},
+ {l:['quantity on hand','qty_available'],a:['الكمية','الرصيد','الكمية المتاحة','المخزون','qty','quantity','stock','balance'],k:'num'},
+ {l:['unit','unit of measure','uom_id','uom'],a:['الوحدة','وحدة','وحدة القياس','unit','uom'],k:'rel'},
+ {l:['product category','categ_id'],a:['التصنيف','الفئة','القسم','المجموعة','category','group','family'],k:'rel'},
+ {l:['sales description','description_sale','internal notes','description for customers'],a:['المواصفات','الوصف','وصف','ملاحظات','التفاصيل','specs','specification','details','notes'],k:'text'},
+ {l:['image','image_1920','product image'],a:['الصورة','صورة','صور','image','photo','picture','img'],k:'img'},
+ {l:['email','work email'],a:['البريد','البريد الالكتروني','الايميل','ايميل','e-mail','mail'],k:'email'},
+ {l:['phone','work phone'],a:['الهاتف','التليفون','تليفون','هاتف','رقم الهاتف','tel','telephone'],k:'phone'},
+ {l:['mobile','work mobile'],a:['الموبايل','المحمول','موبايل','جوال','رقم الموبايل','cell','whatsapp','واتساب'],k:'phone'},
+ {l:['street'],a:['العنوان','عنوان','الشارع','address','street address'],k:'text'},
+ {l:['tax id','vat'],a:['الرقم الضريبي','رقم التسجيل الضريبي','البطاقة الضريبية','tax number','trn','vat number'],k:'uniq'},
+ {l:['external id','id'],a:['المعرف','external id','id','xml id'],k:'uniq'},
+ {l:['is a company'],a:['شركة؟','نوع العميل'],k:'bool'}
+];
+/* Arabic and short English words -> English field words, so any label can be matched */
+const AR2EN={'تاريخ':'date','اليوم':'date','مبلغ':'amount','قيمه':'amount','كميه':'quantity','عدد':'quantity','الكميه':'quantity','سعر':'price','عميل':'customer','زبون':'customer','مورد':'vendor','صنف':'product','منتج':'product','بند':'product','ماده':'product','حساب':'account','مدين':'debit','دائن':'credit','يوميه':'journal','دفتر':'journal','مرجع':'reference','رقم':'number','فاتوره':'invoice','طلب':'order','امر':'order','خصم':'discount','ضريبه':'tax','عمله':'currency','استحقاق':'due','موظف':'employee','قسم':'department','اداره':'department','مخزن':'warehouse','مستودع':'warehouse','موقع':'location','ملاحظات':'notes','ملاحظه':'notes','وصف':'description','بيان':'label','اجمالي':'total','الاجمالي':'total','وحده':'unit','شركه':'company','مندوب':'salesperson','بائع':'salesperson','مشروع':'project','مهمه':'task','مرحله':'stage','تشغيله':'lot','لوط':'lot','دفعه':'payment','انتهاء':'expiration','صلاحيه':'expiration','راتب':'wage','هاتف':'phone','تليفون':'phone','موبايل':'mobile','جوال':'mobile','بريد':'email','ايميل':'email','عنوان':'street','مدينه':'city','محافظه':'state','دوله':'country','بلد':'country','تكلفه':'cost','رصيد':'balance','اسم':'name','كود':'code','نوع':'type','حاله':'status','مدير':'manager','وظيفه':'job','مسمي':'job','باركود':'barcode','صوره':'image','فئه':'category','تصنيف':'category','مجموعه':'category','وسم':'tags','وسوم':'tags','بيع':'sale','شراء':'purchase','تسليم':'delivery','شحن':'delivery','مده':'lead','مسؤول':'responsible','فرصه':'opportunity','عنوان2':'street2','ايراد':'revenue','متوقع':'expected','احتماليه':'probability','مكون':'component','مكونات':'component','عنصر':'component','مكان':'location','الحد':'limit','ائتمان':'credit','شروط':'terms','سداد':'payment','نسبه':'percent','موعد':'deadline','نهائي':'deadline','مسلسل':'serial','سيريال':'serial','وزن':'weight','حجم':'volume','الماركه':'brand','ماركه':'brand','قابل':'can','مباع':'sold','منشا':'origin','ملصق':'label','شريك':'partner','طرف':'partner','جهه':'partner'};
+const ENSYN={qty:'quantity',qte:'quantity',amt:'amount',ref:'reference',no:'number',num:'number',nbr:'number',nr:'number',desc:'description',uom:'unit',tel:'phone',mob:'mobile',addr:'address',address:'street',inv:'invoice',client:'customer',supplier:'vendor',item:'product',items:'product',products:'product',sku:'code',vat:'tax',taxes:'tax',dr:'debit',cr:'credit',dept:'department',wh:'warehouse',loc:'location',exp:'expiration',expiry:'expiration',serial:'lot',batch:'lot',mail:'email',phones:'phone',cost:'cost',deadline:'deadline',assignee:'assignees',user:'salesperson',responsible:'salesperson',rep:'salesperson',sales:'sale',lines:'line',dated:'date',partner:'partner',contact:'partner',titles:'title'};
+const STOP=new Set(['of','the','a','an','for','de','and','in','on','to','by','id']);
+
+const toLatinDigits=s=>String(s).replace(/[٠-٩]/g,d=>d.charCodeAt(0)-0x660).replace(/[۰-۹]/g,d=>d.charCodeAt(0)-0x6F0);
+const norm=s=>toLatinDigits(String(s||'')).toLowerCase().replace(/[ً-ٟـ]/g,'').replace(/[أإآ]/g,'ا').replace(/ة/g,'ه').replace(/ى/g,'ي').replace(/[^\p{L}\p{N}_%]+/gu,' ').trim();
+function lev(a,b){if(a===b)return 0;const m=a.length,n=b.length;if(!m||!n)return m||n;let p=Array.from({length:n+1},(_,j)=>j);for(let i=1;i<=m;i++){const c=[i];for(let j=1;j<=n;j++)c[j]=Math.min(p[j]+1,c[j-1]+1,p[j-1]+(a[i-1]===b[j-1]?0:1));p=c}return p[n]}
+const ratio=(a,b)=>1-lev(a,b)/Math.max(a.length,b.length,1);
+// English word set for any header or label, Arabic translated word by word
+function words(s){
+  const out=new Set();
+  for(let w of norm(s).split(' ')){if(!w||STOP.has(w))continue;
+    let base=w.startsWith('وال')&&w.length>4?w.slice(3):w.startsWith('ال')&&w.length>3?w.slice(2):w.startsWith('بال')&&w.length>4?w.slice(3):w;
+    let en=AR2EN[w]||AR2EN[base];
+    if(!en&&/^[a-z0-9_%]+$/.test(w)){en=ENSYN[w]||w;if(en.length>3&&en.endsWith('s')&&!en.endsWith('ss'))en=ENSYN[en.slice(0,-1)]||en.slice(0,-1);en=en.replace(/_id$/,'').replace(/_/g,' ')}
+    (en||base).split(' ').forEach(x=>x&&out.add(EQUIV[x]||x))}
+  return out}
+const EQUIV={reference:'number',ref:'number',no:'number'};
+const dice=(A,B)=>{if(!A.size||!B.size)return 0;let n=0;A.forEach(x=>{if(B.has(x))n++});return 2*n/(A.size+B.size)};
+function groupScore(h,g){const H=norm(h);if(!H)return 0;let best=0;
+  for(const raw of [...g.a,...g.l]){const A=norm(raw);if(!A)continue;if(H===A)return 1;
+    if(A.length>=3&&H.length>=3&&((' '+H+' ').includes(' '+A+' ')||(' '+A+' ').includes(' '+H+' ')))best=Math.max(best,.85);
+    const r=ratio(H,A);if(r>=.75)best=Math.max(best,r*.8)}
+  return best}
+const groupOfLabel=o=>GROUPS.find(g=>g.l.some(x=>norm(x)===norm(o)));
+const bestGroup=h=>{let b=null,s=0;for(const g of GROUPS){const v=groupScore(h,g);if(v>s){s=v;b=g}}return s>=.6?{g:b,s}:null};
+const niceLabel=g=>g.l[0].replace(/\b\w/g,c=>c.toUpperCase());
+// what an Odoo label is: its last part, its kind, whether it is a document line
+function fieldInfo(label){
+  const parts=label.split('/').map(x=>x.trim()),last=parts[parts.length-1],prefix=parts.slice(0,-1).join('/');
+  const g=groupOfLabel(label)||(parts.length>1&&!/^(name|external id|id)$/i.test(last)?groupOfLabel(last):null);
+  const W=words(last);const has=(...a)=>a.some(x=>W.has(x));
+  let k=g?g.k:null;
+  if(!k){
+    if(/external id|^id$/i.test(last))k=parts.length>1?'rel':'uniq';
+    else if(has('date','deadline','expiration','birthday')||/date/i.test(last))k='date';
+    else if(has('price','amount','quantity','cost','discount','total','subtotal','debit','credit','balance','weight','volume','wage','salary','rate','revenue','probability','limit','percent','%','hours','time','sequence','tolerance')||/%/.test(label))k='num';
+    else if(/^(is|can|allow|active|has|enable)\b/i.test(last)||has('active'))k='bool';
+    else if(has('email'))k='email';else if(has('phone','mobile'))k='phone';
+    else if(has('customer','partner','vendor','product','account','journal','currency','company','salesperson','tags','category','unit','tax','warehouse','location','department','manager','employee','country','state','pricelist','terms','team','project','stage','analytic','component','lot','assignees','coach','type','status','route','carrier','incoterm','fiscal','bank','title','parent','responsible'))k=last.toLowerCase()==='title'&&!prefix?'text':'rel';
+    else if(has('reference','number','code','barcode'))k='code';
+    else k='text';}
+  return {g,k,last,prefix,W,Wall:words(label)};
+}
+// how well a client column fits an Odoo label (0..1)
+function matchScore(c,info,label){
+  if(norm(c.h)===norm(label))return 1;
+  let s=0;
+  if(info.g)s=groupScore(c.h,info.g);
+  const C=words(c.h);
+  if(C.size){
+    let d=dice(C,info.W);
+    if(info.prefix)d=Math.max(d,dice(C,info.Wall)*.95);
+    if([...info.W].every(x=>C.has(x))&&info.W.size)d=Math.max(d,.8);
+    if([...C].every(x=>info.W.has(x)))d=Math.max(d,.7+.15*C.size/info.W.size);
+    s=Math.max(s,d*.9);
+    if(norm(c.h).length>2&&ratio(norm(c.h),norm(info.last))>=.8)s=Math.max(s,ratio(norm(c.h),norm(info.last))*.8)}
+  if(info.k==='num'&&s>0)s+=c.numeric?.05:(c.filled?-.2:0);
+  if(info.k==='date'&&s>0&&c.dateLike)s+=.05;
+  return s}
+
+/* ---------- value translations offered for common relational values ---------- */
+const VAL_SUGGEST={
+ unit:{'قطعه':'Units','قطعة':'Units','حبه':'Units','حبة':'Units','عدد':'Units','وحده':'Units','pcs':'Units','pc':'Units','piece':'Units','كيلو':'kg','كجم':'kg','كيلوجرام':'kg','كغ':'kg','جرام':'g','جم':'g','غرام':'g','لتر':'L','لتر.':'L','متر':'m','سم':'cm','دسته':'Dozens','دستة':'Dozens','طن':'t','مل':'mL'},
+ country:{'مصر':'Egypt','السعوديه':'Saudi Arabia','المملكه العربيه السعوديه':'Saudi Arabia','الامارات':'United Arab Emirates','الامارات العربيه المتحده':'United Arab Emirates','الكويت':'Kuwait','قطر':'Qatar','عمان':'Oman','سلطنه عمان':'Oman','البحرين':'Bahrain','الاردن':'Jordan','لبنان':'Lebanon','العراق':'Iraq','سوريا':'Syria','فلسطين':'Palestine','المغرب':'Morocco','تونس':'Tunisia','الجزائر':'Algeria','ليبيا':'Libya','السودان':'Sudan','اليمن':'Yemen','تركيا':'Turkey','الصين':'China','الهند':'India','المانيا':'Germany','ايطاليا':'Italy','فرنسا':'France','امريكا':'United States','الولايات المتحده':'United States','بريطانيا':'United Kingdom'},
+ company:{'شركه':'Company','شركة':'Company','فرد':'Individual','شخص':'Individual','افراد':'Individual'}
+};
+function suggestVal(label,v){const W=words(label.split('/').pop()),n=norm(v);
+  const t=W.has('unit')?VAL_SUGGEST.unit:W.has('country')?VAL_SUGGEST.country:(W.has('company')&&W.has('type'))?VAL_SUGGEST.company:null;
+  if(!t)return null;for(const k in t)if(norm(k)===n)return t[k];return null}
+
+let tpl=null,cz=null,sheets=[],cl=null,M=[],choice={},sigs={},model=null,detected=null;
+const mediaCache=new Map(),thumbCache=new Map();
+const LS='x2o:';
+const lsGet=k=>{try{return JSON.parse(localStorage.getItem(LS+k))}catch(e){return null}};
+const lsSet=(k,v)=>{try{localStorage.setItem(LS+k,JSON.stringify(v))}catch(e){}};
+let VT=lsGet('vals')||{};// value translations: {odoo label: {client value: odoo value}}
+
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const say=(t,err)=>{status.textContent=t;status.className='status'+(err?' err':'')};
+const tags=(n,t)=>n?[...n.getElementsByTagNameNS('*',t)]:[];
+const resolve=(base,t)=>{if(t.startsWith('/'))return t.slice(1);const parts=base.split('/');parts.pop();for(const s of t.split('/')){if(s==='..')parts.pop();else if(s!=='.')parts.push(s)}return parts.join('/')};
+const colIdx=ref=>{let n=0;for(const ch of ref.match(/^[A-Z]+/)[0])n=n*26+ch.charCodeAt(0)-64;return n-1};
+const colName=i=>{let s='';i++;while(i>0){const m=(i-1)%26;s=String.fromCharCode(65+m)+s;i=(i-m-1)/26}return s};
+const getAttr=(el,local)=>el.getAttributeNS(RELNS,local)||el.getAttribute('r:'+local);
+const xmlOf=z=>async p=>{const f=z.file(p);return f?new DOMParser().parseFromString(await f.async('string'),'application/xml'):null};
+const relsOf=(xml)=>async p=>{const i=p.lastIndexOf('/');const d=await xml(p.slice(0,i)+'/_rels/'+p.slice(i+1)+'.rels');const m={};tags(d,'Relationship').forEach(r=>m[r.getAttribute('Id')]={t:resolve(p,r.getAttribute('Target')),type:r.getAttribute('Type')});return m};
+
+function wireDrop(el,input,fn){
+  el.onclick=e=>{if(e.target.closest('.linkbtn'))return;input.click()};
+  el.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();input.click()}};
+  el.ondragover=e=>{e.preventDefault();el.classList.add('over')};
+  el.ondragleave=()=>el.classList.remove('over');
+  el.ondrop=e=>{e.preventDefault();el.classList.remove('over');if(e.dataTransfer.files[0])fn(e.dataTransfer.files[0])};
+  input.onchange=()=>{if(input.files[0])fn(input.files[0]);input.value=''};
+}
+wireDrop($('dropT'),$('fileT'),loadTemplate);
+wireDrop($('dropC'),$('fileC'),loadClient);
+/* ---------- existing Odoo data (exports) to check the client's values against ---------- */
+let REFS=[];const REFSEL={};// REFSEL[odoo label] = reference column index, or -1 for "don't check"
+{const el=$('dropR'),inp=$('fileR');
+ el.onclick=e=>{if(e.target.closest('.x'))return;inp.click()};
+ el.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();inp.click()}};
+ el.ondragover=e=>{e.preventDefault();el.classList.add('over')};el.ondragleave=()=>el.classList.remove('over');
+ el.ondrop=e=>{e.preventDefault();el.classList.remove('over');loadRefs([...e.dataTransfer.files])};
+ inp.onchange=()=>{loadRefs([...inp.files]);inp.value=''};}
+function parseCsv(text){const rows=[];let row=[],cur='',q=false;text=text.replace(/^\uFEFF/,'');
+  for(let i=0;i<text.length;i++){const ch=text[i];
+    if(q){if(ch==='"'){if(text[i+1]==='"'){cur+='"';i++}else q=false}else cur+=ch;continue}
+    if(ch==='"')q=true;else if(ch===','){row.push(cur);cur=''}else if(ch==='\n'||ch==='\r'){if(ch==='\r'&&text[i+1]==='\n')i++;row.push(cur);rows.push(row);row=[];cur=''}else cur+=ch}
+  if(cur||row.length){row.push(cur);rows.push(row)}return rows}
+function refKeys(v){// a value as Odoo may show it: "[CODE] Name" → also "Name" and "CODE"; "All / Saleable" → also "Saleable"
+  const out=new Set([norm(v)]);const m=v.match(/^\[([^\]]+)\]\s*(.+)$/);if(m){out.add(norm(m[1]));out.add(norm(m[2]))}
+  if(v.includes(' / '))out.add(norm(v.split(' / ').pop()));return [...out].filter(Boolean)}
+async function loadRefs(files){
+  for(const file of files){
+    say('Reading Odoo data '+file.name+' …');let tables=[];
+    try{
+      if(/\.csv$/i.test(file.name)){const rows=parseCsv(await file.text());tables.push({sheet:'',head:rows[0]||[],body:rows.slice(1)})}
+      else{const b=await openBook(file);for(let i=0;i<b.sheets.length;i++){const {rows}=await readSheet(b,i,{pictures:false});const keys=[...rows.keys()].sort((a,b)=>a-b);if(!keys.length)continue;
+        const h=rows.get(keys[0]);const n=Math.max(...Object.keys(h).map(Number))+1;const head=Array.from({length:n},(_,c)=>h[c]||'');
+        tables.push({sheet:b.sheets.length>1?b.sheets[i].name:'',head,body:keys.slice(1).map(k=>Array.from({length:n},(_,c)=>rows.get(k)[c]||''))})}}
+    }catch(e){say('Could not read '+file.name+'. Use an .xlsx or .csv exported from Odoo.',true);continue}
+    REFS=REFS.filter(r=>r.file!==file.name);
+    for(const t of tables)t.head.forEach((h,c)=>{if(!h)return;const set=new Set(),orig=new Map();let n=0;
+      for(const row of t.body){let v=String(row[c]||'').trim();if(!v||v.length>300)continue;n++;for(const k of refKeys(v)){set.add(k);if(!orig.has(k))orig.set(k,v)}}
+      if(n)REFS.push({file:file.name,sheet:t.sheet,header:h,set,orig,n,label:`${file.name.replace(/\.[^.]+$/,'')}${t.sheet?' › '+t.sheet:''} › ${h}`,W:words(h+' '+file.name.replace(/\.[^.]+$/,'').replace(/[_()\d]+/g,' '))})});
+  }
+  say('');renderRefs();if(cl)refresh();
+}
+function renderRefs(){
+  const files=[...new Set(REFS.map(r=>r.file))];
+  $('dropR').classList.toggle('done',files.length>0);
+  $('rList').innerHTML=files.map(f=>{const cols=REFS.filter(r=>r.file===f);const rows=Math.max(...cols.map(c=>c.n));
+    return `<div><span dir="auto">✓ ${esc(f)} · ${rows} records</span><button class="x" data-rf="${esc(f)}" aria-label="Remove ${esc(f)}">×</button></div>`}).join('');
+  $('rList').querySelectorAll('[data-rf]').forEach(el=>el.onclick=e=>{e.stopPropagation();REFS=REFS.filter(r=>r.file!==el.dataset.rf);renderRefs();if(cl)refresh()});
+}
+// which Odoo-data column to check a field against: the one that already holds most of the client's values
+function pickRef(m,values,kind){
+  if(REFSEL[m.odoo]!==undefined)return REFSEL[m.odoo]<0?null:REFS[REFSEL[m.odoo]]||null;
+  let best=null,bs=0;const FW=m.info.W;
+  REFS.forEach(r=>{let f=0;for(const v of values)if(r.set.has(norm(v)))f++;
+    const sim=dice(FW,r.W);const s=f+sim*.5+(/^(name|display name)$/i.test(r.header)?.2:0);
+    if((f>0||(kind==='rel'&&sim>=.5))&&s>bs){bs=s;best=r}});
+  return best}
+function closest(ref,v){// the Odoo value most like v: similar spelling, or one name containing the other
+  const n=norm(v);let best=null,bs=0;const W=n.split(' ').filter(w=>w.length>1);
+  for(const k of ref.set){let s=0;
+    if(k.includes(n)||n.includes(k))s=.75+.2*Math.min(k.length,n.length)/Math.max(k.length,n.length);
+    else{const hit=W.filter(w=>(' '+k+' ').includes(' '+w+' ')).length;if(hit)s=.55+.35*hit/W.length;
+      if(Math.abs(k.length-n.length)<=Math.max(4,n.length*.4))s=Math.max(s,ratio(k,n))}
+    if(s>bs||(s===bs&&best&&k.length<best.length)){bs=s;best=k}}
+  return bs>=.65?ref.orig.get(best):null}
+$('again').onclick=()=>$('fileC').click();
+
+/* ---------- workbook reading ---------- */
+async function openBook(file){
+  const z=await JSZip.loadAsync(file),xml=xmlOf(z),rels=relsOf(xml);
+  const wb=await xml('xl/workbook.xml'),wr=await rels('xl/workbook.xml');
+  const sh=tags(wb,'sheet').map(s=>({name:s.getAttribute('name'),path:wr[getAttr(s,'id')]?.t})).filter(s=>s.path&&z.file(s.path));
+  const ssd=await xml('xl/sharedStrings.xml');
+  // which cell styles are dates, so date serial numbers can be recognised
+  const st=await xml('xl/styles.xml');const custom={};tags(st,'numFmt').forEach(f=>custom[f.getAttribute('numFmtId')]=f.getAttribute('formatCode')||'');
+  const xfs=tags(tags(st,'cellXfs')[0],'xf').map(x=>{const id=+x.getAttribute('numFmtId');return (id>=14&&id<=22)||(id>=45&&id<=47)||(custom[id]&&/[dy]/i.test(custom[id].replace(/\[[^\]]*\]|"[^"]*"/g,'')))});
+  return {z,xml,rels,sheets:sh,dateStyle:xfs,ss:tags(ssd,'si').map(si=>tags(si,'t').map(t=>t.textContent).join(''))};
+}
+const serialToISO=n=>{const d=new Date(Math.round((n-25569)*864e5));return isNaN(d)?'':d.toISOString().slice(0,10)};
+function cellVal(c,b){
+  const t=c.getAttribute('t');let v='';
+  if(t==='s'){const x=tags(c,'v')[0];v=x?b.ss[+x.textContent]??'':''}
+  else if(t==='inlineStr')v=tags(c,'t').map(x=>x.textContent).join('');
+  else if(t==='e')v='';
+  else{const x=tags(c,'v')[0];v=x?x.textContent:'';
+    if(t!=='str'&&t!=='b'&&v!==''&&!isNaN(v)){const n=+v;
+      if(b.dateStyle[+c.getAttribute('s')||0]&&n>0&&n<200000)v=serialToISO(n);
+      else v=Math.abs(n-Math.round(n))<1e-9?BigInt(Math.round(n)).toString():String(+n.toFixed(6))}}
+  return String(v).trim();
+}
+async function richImages(b){
+  const {xml,rels}=b;
+  const md=await xml('xl/metadata.xml'),rv=await xml('xl/richData/rdrichvalue.xml');if(!md||!rv)return null;
+  const st=await xml('xl/richData/rdrichvaluestructure.xml'),rel=await xml('xl/richData/richValueRel.xml');
+  const rr=await rels('xl/richData/richValueRel.xml');
+  const keyPos=tags(st,'s').map(s=>tags(s,'k').findIndex(k=>/LocalImageIdentifier/i.test(k.getAttribute('n'))));
+  const relList=tags(rel,'rel').map(r=>rr[getAttr(r,'id')]?.t);
+  const values=tags(rv,'rv').map(r=>{const k=keyPos[+r.getAttribute('s')||0];const v=tags(r,'v');return k>=0&&v[k]?relList[+v[k].textContent]:null});
+  const fm=tags(md,'futureMetadata').find(f=>f.getAttribute('name')==='XLRICHVALUE');
+  const fut=tags(fm,'bk').map(x=>+(tags(x,'rvb')[0]?.getAttribute('i')));
+  return tags(tags(md,'valueMetadata')[0],'bk').map(x=>{const rc=tags(x,'rc')[0];return values[fut[+rc.getAttribute('v')]]||null});
+}
+async function readSheet(b,i,{pictures=true,maxRows=Infinity}={}){
+  const sh=b.sheets[i];const [rich,doc,srels]=await Promise.all([pictures?richImages(b):null,b.xml(sh.path),b.rels(sh.path)]);
+  const rows=new Map(),img=new Map();let n=0;
+  for(const r of tags(doc,'row')){
+    if(++n>maxRows)break;
+    const rn=+r.getAttribute('r');let o=null;
+    for(const c of tags(r,'c')){
+      const ref=c.getAttribute('r');if(!ref)continue;const ci=colIdx(ref),vm=c.getAttribute('vm');
+      if(vm&&rich&&rich[+vm-1]){img.set(rn,{col:ci,path:rich[+vm-1]});continue}
+      const v=cellVal(c,b);if(v)(o||(o={}))[ci]=v;
+    }
+    if(o)rows.set(rn,o);
+  }
+  if(pictures)for(const id in srels){
+    if(!/drawing$/.test(srels[id].type))continue;
+    const dp=srels[id].t,dd=await b.xml(dp),dr=await b.rels(dp);
+    for(const a of [...tags(dd,'twoCellAnchor'),...tags(dd,'oneCellAnchor')]){
+      const from=tags(a,'from')[0],blip=tags(a,'blip')[0];if(!from||!blip)continue;
+      const rn=+tags(from,'row')[0].textContent+1,ci=+tags(from,'col')[0].textContent;
+      const p=dr[getAttr(blip,'embed')]?.t;if(p&&!img.has(rn))img.set(rn,{col:ci,path:p});
+    }
+  }
+  return {rows,img};
+}
+// header row = the row (in the first 30) whose cells look most like column names
+const KNOWN=new Set([...Object.values(AR2EN),'name','price','quantity','date','product','customer','vendor','amount','code','reference','email','phone']);
+function headerScore(o){const vals=Object.values(o);const text=vals.filter(v=>isNaN(toLatinDigits(v))&&v.length<60&&!/^\d{4}-\d\d-\d\d$/.test(v)).length;if(text<2)return 0;
+  return text+3*vals.filter(v=>bestGroup(v)||[...words(v)].some(w=>KNOWN.has(w))).length}
+function guessHeader(rows){let best=1,bs=0;for(const [rn,o] of [...rows].sort((a,b)=>a[0]-b[0]).slice(0,30)){const s=headerScore(o);if(s>bs){bs=s;best=rn}}return {row:best,score:bs}}
+
+/* ---------- models & template ---------- */
+$('model').innerHTML=MODELS.map(m=>`<option value="${m.id}">${esc(m.name)}</option>`).join('');
+function detectModel(cols){
+  let best=null,bs=0;const N=cols.map(norm);
+  for(const m of MODELS){if(!m.marks)continue;let s=m.marks.filter(x=>N.includes(norm(x))).length;if(m.lines&&N.some(c=>c.startsWith(norm(m.lines)+' ')))s+=2;if(s>bs){bs=s;best=m}}
+  return bs>=2?best:MODELS.find(m=>m.id==='generic')}
+const ONE2MANY=/\b(lines?|items?|components?|rules?|contacts?|vendors?|attributes?|operations?|by products?|ids|bank accounts?|variants?|order lines|journal items|invoice lines)\b/i;
+function linePrefix(cols){
+  if(model&&model.lines&&cols.some(c=>c.startsWith(model.lines+'/')))return model.lines;
+  const cnt={};cols.forEach(c=>{const i=c.lastIndexOf('/');if(i>0)cnt[c.slice(0,i)]=(cnt[c.slice(0,i)]||0)+1});
+  const cand=Object.keys(cnt).filter(p=>ONE2MANY.test(p)&&cnt[p]>=2).sort((a,b)=>cnt[b]-cnt[a]);
+  return cand[0]||null}
+function parseCsvHeader(text){const line=text.replace(/^﻿/,'').split(/\r?\n/)[0];const out=[];let cur='',q=false;for(const ch of line){if(ch==='"'){q=!q;continue}if(ch===','&&!q){out.push(cur);cur='';continue}cur+=ch}out.push(cur);return out.map(s=>s.trim()).filter(Boolean)}
+let jobs=[],J=0;// one job per Odoo template sheet
+async function loadTemplate(file){
+  say('Reading template '+file.name+' …');
+  const shs=[];
+  try{
+    if(/\.csv$/i.test(file.name))shs.push({name:file.name.replace(/\.[^.]+$/,''),cols:parseCsvHeader(await file.slice(0,200000).text())});
+    else{const b=await openBook(file);for(let i=0;i<b.sheets.length;i++){const {rows}=await readSheet(b,i,{pictures:false,maxRows:20});const keys=[...rows.keys()].sort((a,b)=>a-b);if(!keys.length)continue;
+      const h=rows.get(keys[0]);const cols=Object.keys(h).map(Number).sort((a,b)=>a-b).map(c=>h[c]).filter(Boolean);if(cols.length)shs.push({name:b.sheets[i].name,cols})}}
+  }catch(e){return say('Could not read that template. Use an .xlsx or .csv exported from Odoo.',true)}
+  if(!shs.length)return say('No column names were found in the template’s header row.',true);
+  shs.forEach(x=>x.cols=[...new Set(x.cols)]);
+  tpl={name:file.name,sheets:shs};lsSet('tpl',tpl);say('');makeJobs();
+}
+function makeJobs(){
+  jobs=(tpl?tpl.sheets:[{name:'',cols:model.cols}]).map(x=>({name:x.name,cols:x.cols,sel:null,choice:null,sigs:null,joins:{},inc:true,status:''}));
+  J=0;enterJob(0,false);
+}
+function enterJob(j,restore){
+  if(cl&&jobs[J]&&restore){jobs[J].choice=choice;jobs[J].sigs=sigs}
+  J=j;const job=jobs[J];
+  job.detected=tpl?detectModel(job.cols):null;detected=job.detected;
+  const saved=lsGet('model:'+tplSig());model=MODELS.find(m=>m.id===saved)||(detected&&detected.id!=='generic'?detected:null)||guessModelByName(job.name)||detected||MODELS[0];
+  $('model').value=model.id;$('jobInc').checked=job.inc;modelNote();showTemplate();renderJobs();
+  if(cz){if(!job.sel)job.sel=bestSheetsFor(job);renderSheets();combine(restore)}
+}
+function guessModelByName(n){if(!n)return null;const W=words(n);let b=null,bs=0;for(const m of MODELS){const s=dice(W,words(m.name));if(s>bs){bs=s;b=m}}return bs>=.4?b:null}
+function renderJobs(){
+  const many=jobs.length>1;$('jobsSec').classList.toggle('hidden',!many);$('goAll').classList.toggle('hidden',!many||!cz);
+  if(!many)return;
+  $('jobTabs').innerHTML=jobs.map((j,i)=>{const m=MODELS.find(x=>x.id===(lsGet('model:'+j.cols.join('|'))||''))||detectModel(j.cols);
+    return `<button class="tab ${j.inc?'':'off'}" role="tab" aria-selected="${i===J}" data-job="${i}"><span dir="auto">${esc(j.name||'Sheet '+(i+1))}</span><small>${esc(m&&m.id!=='generic'?m.name:j.cols.length+' columns')}</small>${j.status?`<small class="${j.status==='ready'?'ok':'no'}">${esc(j.status)}</small>`:''}</button>`}).join('');
+  $('jobTabs').querySelectorAll('[data-job]').forEach(el=>el.onclick=()=>{if(+el.dataset.job!==J)enterJob(+el.dataset.job,true)});
+}
+$('jobInc').onchange=()=>{jobs[J].inc=$('jobInc').checked;renderJobs()};
+function modelNote(){const lp=linePrefix(tplCols());$('modelNote').textContent=tpl?(detected&&detected.id!=='generic'?`${jobs.length>1?'This sheet':'Template'} recognised as ${detected.name}.`:`${jobs.length>1?'This sheet':'Template'}’s model not recognised; its columns are matched by their names.`)+(lp?` It has document lines (“${lp}/…”).`:''):`No template loaded: using the usual ${model.name} columns.`}
+function showTemplate(){
+  $('dropT').classList.toggle('done',!!tpl);
+  if(!tpl){$('tInfo').innerHTML=`No template yet: the usual ${esc(model.name)} columns will be used (change the model under Options).`;$('tChips').innerHTML=model.cols.map(c=>`<span class="chip">${esc(c)}</span>`).join('');return}
+  const many=tpl.sheets.length>1;
+  $('tInfo').innerHTML=`<span class="got">✓ ${esc(tpl.name)} · ${many?tpl.sheets.length+' sheets':tpl.sheets[0].cols.length+' columns'}${!many&&detected&&detected.id!=='generic'?' · '+esc(detected.name):''}</span>`;
+  $('tChips').innerHTML=(many?tpl.sheets.map(x=>`<span class="chip" dir="auto">${esc(x.name)} · ${x.cols.length}</span>`):tpl.sheets[0].cols.map(c=>`<span class="chip">${esc(c)}</span>`)).join('')+'<button class="linkbtn" id="tClear" type="button">Use a built-in model instead</button>';
+  $('tClear').onclick=e=>{e.stopPropagation();tpl=null;lsSet('tpl',null);detected=null;makeJobs()};
+}
+$('model').onchange=()=>{model=MODELS.find(m=>m.id===$('model').value);if(tpl)lsSet('model:'+tplSig(),model.id);else jobs[0].cols=model.cols;showTemplate();modelNote();renderJobs();if(cl)buildMap()};
+const tplCols=()=>jobs[J].cols;
+const tplSig=()=>tpl?jobs[J].cols.join('|'):'model:'+model.id;
+tpl=lsGet('tpl');if(tpl&&tpl.cols&&!tpl.sheets)tpl={name:tpl.name,sheets:[{name:'',cols:tpl.cols}]};model=MODELS[0];makeJobs();
+
+/* ---------- client ---------- */
+let fileBase='import';
+const IMGCOL=100000,ROWK=1e7;// combined row id = sheet index × ROWK + Excel row
+async function loadClient(file){
+  ['setup','mapSec','prevSec','sheetsSec'].forEach(i=>$(i).classList.add('hidden'));$('issues').innerHTML='';
+  say('Reading '+file.name+' …');
+  try{const b=await openBook(file);cz=b;sheets=b.sheets}catch(e){return say('This does not look like an .xlsx file. In Excel, use File → Save As → Excel Workbook (.xlsx) and try again.',true)}
+  if(!sheets.length)return say('No worksheets were found in this file.',true);
+  mediaCache.clear();thumbCache.clear();
+  $('dropC').classList.add('done');$('cInfo').innerHTML=`<span class="got">✓ ${esc(file.name)}${sheets.length>1?` · ${sheets.length} sheets`:''}</span>`;
+  fileBase=file.name.replace(/\.[^.]+$/,'');
+  // look at every sheet: header row, rows, pictures, column names
+  cz.scan=[];
+  for(let i=0;i<sheets.length;i++){
+    say(`Reading sheet ${i+1} of ${sheets.length}: “${sheets[i].name}” …`);
+    const {rows,img}=await readSheet(cz,i);const g=guessHeader(rows);
+    const s={i,name:sheets[i].name,rows,img,hdr:g.row,score:g.score};sheetStats(s);cz.scan.push(s)}
+  const best=cz.scan.reduce((a,b)=>(b.score+Math.min(b.count,30)/10+(b.pics?1:0))>(a.score+Math.min(a.count,30)/10+(a.pics?1:0))?b:a);
+  cz.best=best.i;say('');
+  jobs.forEach(j=>{j.sel=null;j.joins={};j.choice=null;j.sigs=null;j.status=''});
+  jobs.forEach(j=>j.sel=bestSheetsFor(j));
+  renderJobs();renderSheets();combine();
+}
+// which client sheet fits an Odoo sheet best: most of its columns match, and similar sheet names
+function bestSheetsFor(job){
+  if(!cz||!cz.scan)return null;if(jobs.length===1)return new Set([cz.best]);
+  const infos=job.cols.map(o=>({o,info:fieldInfo(o)}));let best=cz.best,bs=-1;
+  for(const s of cz.scan){if(!s.count&&!s.pics)continue;const hs=s.headers.map(h=>({h,numeric:false,filled:0,dateLike:false}));
+    let sc=0;for(const {o,info} of infos){let m=0;for(const c of hs)m=Math.max(m,matchScore(c,info,o));if(m>=.6)sc+=m}
+    if(s.pics&&infos.some(x=>x.info.k==='img'))sc+=1;
+    sc+=3*dice(words(job.name||''),words(s.name));
+    if(sc>bs){bs=sc;best=s.i}}
+  return new Set([best])}
+const SEL=()=>jobs[J].sel;
+function sheetStats(s){
+  const head=s.rows.get(s.hdr)||{};
+  s.headers=Object.keys(head).map(Number).sort((a,b)=>a-b).map(c=>head[c]);
+  s.count=[...s.rows.keys()].filter(r=>r>s.hdr&&Object.values(s.rows.get(r)).some(v=>v&&v!=='0')).length;
+  s.pics=[...s.img.keys()].filter(r=>r>s.hdr).length;
+}
+function renderSheets(){
+  const multi=cz.scan.length>1;
+  $('sheetsSec').classList.remove('hidden');
+  $('sheetsTitle').textContent=jobs.length>1?`Client sheets for the Odoo sheet “${jobs[J].name}”`:'Sheets in the client file';
+  $('sheetsNote').textContent=multi?'Tick the sheet to import. Tick more than one to combine sheets that have the same columns; their rows are joined in this order.':'Check that the header row is right: it holds the column names.';
+  const usedBy=i=>jobs.length>1?jobs.filter((j,k)=>k!==J&&j.sel&&j.sel.has(i)).map(j=>j.name):[];
+  $('sheetList').innerHTML=cz.scan.map(s=>{const on=SEL().has(s.i),empty=!s.count&&!s.pics,ub=usedBy(s.i);
+    return `<div class="sh ${on?'on':''} ${empty?'empty':''}">
+      <label class="shn"><input class="chk" type="${multi?'checkbox':'checkbox'}" data-sh="${s.i}" ${on?'checked':''} ${multi?'':'disabled'} aria-label="Use sheet ${esc(s.name)}"><b dir="auto">${esc(s.name)}</b>${s.i===[...bestSheetsFor(jobs[J])][0]&&multi?'<span class="tag auto">best match</span>':''}${ub.length?`<span class="used" dir="auto">also used for ${esc(ub.join(', '))}</span>`:''}</label>
+      <span class="shm">${s.count} row${s.count===1?'':'s'}${s.pics?` · ${s.pics} picture${s.pics>1?'s':''}`:''}${empty?' · looks empty':''}</span>
+      <label class="shh">Header row <input type="number" min="1" value="${s.hdr}" data-hd="${s.i}" aria-label="Header row of ${esc(s.name)}"></label>
+      <div class="shc" dir="auto">${s.headers.length?s.headers.slice(0,12).map(h=>`<span class="chip">${esc(h)}</span>`).join('')+(s.headers.length>12?` <span class="note">+${s.headers.length-12} more</span>`:''):'<span class="note">No column names found in the header row.</span>'}</div>
+    </div>`}).join('');
+  $('sheetList').querySelectorAll('[data-sh]').forEach(el=>el.onchange=()=>{const i=+el.dataset.sh;
+    if(el.checked)SEL().add(i);else{SEL().delete(i);if(!SEL().size){SEL().add(i);el.checked=true;return}}
+    jobs[J].joins={};renderSheets();combine()});
+  $('sheetList').querySelectorAll('[data-hd]').forEach(el=>el.onchange=()=>{const s=cz.scan[+el.dataset.hd];s.hdr=Math.max(1,+el.value||1);sheetStats(s);renderSheets();jobs[J].joins={};combine(true)});
+}
+// join the chosen sheets into one table, lining columns up by their header names
+function combine(restore){
+  const chosen=cz.scan.filter(s=>SEL().has(s.i));
+  const rows=new Map(),img=new Map(),heads=new Map(),keyOf=new Map();let next=0;
+  for(const s of chosen){
+    const head=s.rows.get(s.hdr)||{},map={};
+    const ic={};s.img.forEach((v,r)=>{if(r>s.hdr)ic[v.col]=(ic[v.col]||0)+1});
+    const imgC=Object.keys(ic).length?+Object.keys(ic).sort((a,b)=>ic[b]-ic[a])[0]:null;
+    for(const c of Object.keys(head).map(Number).sort((a,b)=>a-b)){
+      if(c===imgC&&![...s.rows].some(([r,o])=>r>s.hdr&&o[c]))continue;// picture column with no text: becomes the shared Pictures column
+      const k=norm(head[c])||('#'+c);
+      if(!keyOf.has(k)){keyOf.set(k,next);heads.set(next,{h:head[c],letter:chosen.length===1?colName(c):'',sheets:[s.name]});next++}
+      else heads.get(keyOf.get(k)).sheets.push(s.name);
+      map[c]=keyOf.get(k)}
+    for(const [r,o] of s.rows){if(r<=s.hdr)continue;const o2={};
+      for(const c in o){let u=map[c];if(u===undefined){if(+c===imgC)continue;const k='#'+s.i+':'+c;if(!keyOf.has(k)){keyOf.set(k,next);heads.set(next,{h:'Column '+colName(+c)+(chosen.length>1?' ('+s.name+')':''),letter:chosen.length===1?colName(+c):'',sheets:[s.name],nohead:true});next++}u=map[c]=keyOf.get(k)}
+        o2[u]=o[c]}
+      rows.set(s.i*ROWK+r,o2)}
+    s.img.forEach((v,r)=>{if(r>s.hdr)img.set(s.i*ROWK+r,{col:IMGCOL,path:v.path,imgHeader:head[v.col]})});
+  }
+  if(img.size){const h=[...img.values()].map(v=>v.imgHeader).find(Boolean);heads.set(IMGCOL,{h:h||'Pictures',letter:'',sheets:[]})}
+  cl={rows,img,heads,multi:chosen.length>1,lk:{}};
+  if(!img.size)say('No pictures were found on '+(chosen.length>1?'these sheets':'this sheet')+'. That is fine if this import has no images.');else say('');
+  clientCols();buildMap(restore);
+}
+const rowLabel=id=>{const si=Math.floor(id/ROWK),rn=id%ROWK;return cl&&cl.multi?`${cz.scan[si].name} row ${rn}`:`Excel row ${rn}`};
+$('size').onchange=()=>mediaCache.clear();
+['dates','dupName'].forEach(id=>$(id).onchange=()=>{if(cl)refresh()});
+$('lines').onchange=$('lineKey').onchange=()=>{if(cl){saveOpts();refresh()}};
+
+function clientCols(){
+  const {rows,img,heads}=cl;
+  const all=[...new Set([...rows.keys(),...img.keys()])].sort((a,b)=>a-b);
+  const imgCol=img.size?IMGCOL:null;
+  cl.all=all;cl.imgCol=imgCol;
+  cl.cols=[...heads.keys()].sort((a,b)=>a-b).map(c=>{const isImg=c===imgCol;const hd=heads.get(c);const h=hd.h;
+    let ex='',filled=0,nums=0,dates=0;if(!isImg)for(const r of all){const v=(rows.get(r)||{})[c];if(v&&v!=='0'){filled++;if(!ex)ex=v;if(!isNaN(parseNum(v)))nums++;if(parseDate(v,'auto').ok)dates++}}else filled=img.size;
+    return {c,h,letter:hd.letter,isImg,ex:isImg?`${filled} pictures`:ex,filled,numeric:filled&&nums/filled>.8,dateLike:filled&&dates/filled>.8,
+      partial:cl.multi&&!isImg&&hd.sheets.length<SEL().size}}).filter(c=>c.isImg||c.filled||!heads.get(c.c).nohead);
+  // columns of the other client sheets, usable through a join (like VLOOKUP)
+  cl.xcols=[];
+  for(const s of cz.scan){if(SEL().has(s.i)||(!s.count&&!s.pics))continue;const head=s.rows.get(s.hdr)||{};
+    for(const c of Object.keys(head).map(Number).sort((a,b)=>a-b)){let ex='',filled=0,nums=0,dates=0;
+      for(const [r,o] of s.rows){if(r<=s.hdr)continue;const v=o[c];if(v&&v!=='0'){filled++;if(!ex)ex=v;if(!isNaN(parseNum(v)))nums++;if(parseDate(v,'auto').ok)dates++}}
+      if(filled)cl.xcols.push({c:XBASE+s.i*1000+c,si:s.i,raw:c,h:head[c],sheet:s.name,letter:colName(c),isImg:false,ex,filled,numeric:nums/filled>.8,dateLike:dates/filled>.8,x:true})}
+    if(s.pics)cl.xcols.push({c:XBASE+s.i*1000+999,si:s.i,raw:null,h:'Pictures',sheet:s.name,letter:'',isImg:true,ex:s.pics+' pictures',filled:s.pics,x:true})}
+}
+const XBASE=200000;
+const colOf=id=>id===null||id===undefined?null:(cl.cols.find(x=>x.c===id)||cl.xcols.find(x=>x.c===id)||null);
+/* joins: rows of another sheet are found by a shared value (product name, code…) */
+function joinFor(si){const job=jobs[J];if(job.joins[si]===undefined)job.joins[si]=autoJoin(si);return job.joins[si]}
+function autoJoin(si){
+  const s=cz.scan[si];const ohead=s.rows.get(s.hdr)||{};let best=null;
+  const oSets={};for(const c of Object.keys(ohead)){const set=new Set();for(const [r,o] of s.rows)if(r>s.hdr&&o[c])set.add(norm(o[c]));if(set.size)oSets[c]=set}
+  for(const mc of cl.cols){if(mc.isImg||!mc.filled)continue;const vals=new Set();for(const r of cl.all){const v=(cl.rows.get(r)||{})[mc.c];if(v)vals.add(norm(v));if(vals.size>=3000)break}
+    if(!vals.size)continue;
+    for(const oc in oSets){let f=0;for(const v of vals)if(oSets[oc].has(v))f++;if(!f)continue;
+      const rate=f/vals.size,sc=rate+(norm(mc.h)===norm(ohead[oc])?.2:0)+(vals.size>1?.05:0);
+      if(!best||sc>best.sc)best={main:mc.c,other:+oc,rate,sc,auto:true}}}
+  return best}
+function lookup(si){const j=joinFor(si);if(!j)return null;const k=j.main+'|'+j.other;
+  if(!cl.lk[si]||cl.lk[si].k!==k){const s=cz.scan[si],map=new Map();for(const [r,o] of s.rows){if(r<=s.hdr)continue;const v=norm(o[j.other]);if(v&&!map.has(v))map.set(v,r)}
+    for(const r of s.img.keys())if(r>s.hdr&&!s.rows.has(r)){}cl.lk[si]={k,map}}
+  return cl.lk[si]}
+function xRow(r,xc){const lk=lookup(xc.si);if(!lk)return null;const j=joinFor(xc.si);const key=norm((cl.rows.get(r)||{})[j.main]);if(!key)return null;const rn=lk.map.get(key);return rn===undefined?null:rn}
+function imgPathOf(r,m){const xc=colOf(m.src);if(!xc||!xc.isImg)return null;if(!xc.x)return cl.img.has(r)?cl.img.get(r).path:null;const rn=xRow(r,xc);if(rn===null)return null;const im=cz.scan[xc.si].img.get(rn);return im?im.path:null}
+
+/* ---------- cleaning ---------- */
+function parseNum(v){
+  let s=toLatinDigits(String(v)).replace(/٫/g,'.').replace(/[٬\s ]/g,'');
+  s=s.replace(/(ج\.?م|جنيه|ريال|ر\.?س|درهم|د\.?إ|دينار|egp|sar|aed|usd|le|l\.e|\$|€|£|%)/gi,'');
+  if(/^-?\d{1,3}(,\d{3})+(\.\d+)?$/.test(s))s=s.replace(/,/g,'');
+  else if(/^-?\d+,\d{1,2}$/.test(s))s=s.replace(',','.');
+  if(/^\(\d+(\.\d+)?\)$/.test(s))s='-'+s.slice(1,-1);
+  return /^-?\d+(\.\d+)?$/.test(s)?String(+s):NaN;
+}
+function parseDate(v,order){
+  const s=toLatinDigits(String(v)).trim();let m;
+  if(/^\d{4}-\d\d-\d\d$/.test(s))return {ok:true,v:s};
+  if(/^\d{5}(\.\d+)?$/.test(s)&&+s>20000&&+s<80000)return {ok:true,v:serialToISO(+s),fix:'date number'};
+  if(m=s.match(/^(\d{4})[\/.\-](\d{1,2})[\/.\-](\d{1,2})/))return mk(+m[1],+m[2],+m[3]);
+  if(m=s.match(/^(\d{1,2})[\/.\-](\d{1,2})[\/.\-](\d{2,4})/)){let a=+m[1],b=+m[2],y=+m[3];if(y<100)y+=2000;
+    if(order==='mdy'||(order==='auto'&&b>12&&a<=12))return mk(y,a,b);return mk(y,b,a)}
+  return {ok:false};
+  function mk(y,mo,d){if(mo<1||mo>12||d<1||d>31)return {ok:false};return {ok:true,v:`${y}-${String(mo).padStart(2,'0')}-${String(d).padStart(2,'0')}`,fix:'date format'}}
+}
+function clean(raw,kind,label){
+  if(!raw)return {v:''};
+  let v=String(raw).replace(/\s+/g,' ').trim(),fix=null;
+  const tr=VT[label]&&VT[label][v];
+  if(tr!==undefined&&tr!=='')return {v:tr,fix:'value translated'};
+  if(kind==='num'){const n=parseNum(v);if(isNaN(n))return {v,bad:'not a number'};if(n!==v)fix='number cleaned';return {v:n,fix}}
+  if(kind==='date'){const d=parseDate(v,$('dates').value);return d.ok?{v:d.v,fix:d.v!==v?(d.fix||'date format'):null}:{v,bad:'not a date'}}
+  if(kind==='uniq'||kind==='phone'||kind==='code'){const d=toLatinDigits(v);if(d!==v)fix='Arabic digits';v=d;if(kind==='uniq'&&/^\d[\d\s-]+\d$/.test(v)&&/\s/.test(v)){v=v.replace(/\s/g,'');fix='spaces removed'}return {v,fix}}
+  if(kind==='email'){const e=v.toLowerCase().replace(/\s/g,'');if(e!==v)fix='email tidied';return /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e)?{v:e,fix}:{v,bad:'not an email'}}
+  if(kind==='bool'){const t=norm(v);if(['1','yes','true','نعم','y','x','✓','صح','شركه','company','مفعل','active'].includes(t))return {v:'1',fix:t==='1'?null:'yes/no'};if(['0','no','false','لا','n','خطا','فرد','شخص','افراد','individual','person','غير مفعل'].includes(t))return {v:'0',fix:t==='0'?null:'yes/no'};return {v,bad:'not yes/no'}}
+  if(kind==='rel'){const sg=suggestVal(label,v);if(sg)return {v:sg,fix:'value translated'}}
+  if(v!==raw)fix='spaces tidied';
+  return {v,fix};
+}
+
+/* ---------- matching ---------- */
+const mapKey=()=>'map:'+tplSig();
+function autoMatch(){
+  const pairs=[];
+  M.forEach((m,mi)=>{if(m.src!==null||m.skipSaved)return;const info=m.info;
+    cl.cols.forEach(c=>{let s=0;
+      if(c.isImg){if(info.k==='img'&&!/\d/.test(m.odoo))s=1}
+      else if(info.k!=='img')s=matchScore(c,info,m.odoo);
+      if(s>=.6)pairs.push({mi,c:c.c,s})})});
+  // line fields before header fields when a client column fits both equally
+  pairs.sort((a,b)=>b.s-a.s||(M[b.mi].isLine?1:0)-(M[a.mi].isLine?1:0));
+  const usedC=new Set(M.map(m=>m.src).filter(x=>x!==null));
+  for(const p of pairs){const m=M[p.mi];if(m.src!==null||usedC.has(p.c))continue;m.src=p.c;m.auto=p.s>=.99?'auto':'guess';usedC.add(p.c)}
+  // still unmatched: a column with the same meaning in another sheet, when the sheets can be joined
+  const xp=[];
+  M.forEach((m,mi)=>{if(m.src!==null||m.skipSaved)return;
+    cl.xcols.forEach(c=>{let s=0;if(c.isImg){if(m.info.k==='img'&&!/\d/.test(m.odoo))s=1}else if(m.info.k!=='img')s=matchScore(c,m.info,m.odoo);
+      if(s>=.8){const j=joinFor(c.si);if(j&&j.rate>=.5&&j.other!==c.raw)xp.push({mi,c:c.c,s})}})});
+  xp.sort((a,b)=>b.s-a.s);
+  for(const p of xp){const m=M[p.mi];if(m.src!==null||usedC.has(p.c))continue;m.src=p.c;m.auto='guess';usedC.add(p.c)}
+}
+function buildMap(restore){
+  const saved=lsGet(mapKey())||{};
+  if(saved.joins&&cz)for(const sn in saved.joins){const s=cz.scan.find(x=>x.name===sn);if(!s||jobs[J].joins[s.i]!==undefined)continue;const sj=saved.joins[sn];
+    const mc=cl.cols.find(c=>norm(c.h)===norm(sj.main));const oh=s.rows.get(s.hdr)||{};const oc=Object.keys(oh).find(c=>norm(oh[c])===norm(sj.other));
+    if(mc&&oc!==undefined)jobs[J].joins[s.i]={main:mc.c,other:+oc,rate:1,auto:false}}
+  const cols=[...tplCols(),...(saved.extra||[]).filter(e=>!tplCols().includes(e))];
+  const lp=linePrefix(cols);
+  M=cols.map(o=>({odoo:o,src:null,req:saved.req?saved.req.includes(o):isDefaultReq(o),extra:!tplCols().includes(o),auto:false,info:fieldInfo(o),isLine:!!lp&&o.startsWith(lp+'/')}));
+  const taken=new Set();
+  for(const m of M){const h=saved.map&&saved.map[m.odoo];if(h==='—')m.skipSaved=true;else if(h){let c=null;
+    if(h.startsWith('⧉')){const [sn,hh]=h.slice(1).split('::');c=cl.xcols.find(x=>x.sheet===sn&&(hh==='Pictures'?x.isImg:norm(x.h)===norm(hh)))}
+    else c=h==='Pictures'?cl.cols.find(x=>x.isImg):cl.cols.find(x=>norm(x.h)===norm(h)&&!taken.has(x.c));
+    if(c){m.src=c.c;m.auto='saved';taken.add(c.c)}}}
+  autoMatch();
+  // document lines option
+  const headerCols=M.filter(m=>!m.isLine);
+  $('linesWrap').classList.toggle('hidden',!lp);
+  if(lp){const keyDefault=(model&&model.key&&headerCols.find(m=>m.odoo===model.key))||headerCols.find(m=>m.src!==null&&/reference|number|order|name|^product$/i.test(m.info.last))||headerCols[0];
+    $('lineKey').innerHTML=headerCols.map(m=>`<option ${m===keyDefault?'selected':''}>${esc(m.odoo)}</option>`).join('');
+    const o=lsGet('opts:'+tplSig());$('lines').checked=o?o.lines:true;if(o&&o.key&&headerCols.some(m=>m.odoo===o.key))$('lineKey').value=o.key}
+  else $('lines').checked=false;
+  if(restore&&jobs[J].choice){choice=jobs[J].choice;sigs=jobs[J].sigs||{}}else{choice={};sigs={}}
+  ['setup','mapSec','prevSec'].forEach(i=>$(i).classList.remove('hidden'));
+  renderMap();
+}
+function isDefaultReq(o){const lp=linePrefix(tplCols());const i=fieldInfo(o);
+  if(lp&&o===((model&&model.key)||''))return true;
+  if(lp&&o.startsWith(lp+'/'))return /^(product|account|component)$/i.test(i.last);
+  return !o.includes('/')&&(i.k==='name'||(/^(name|product|title|opportunity|account name)$/i.test(i.last)&&!lp))}
+function saveOpts(){lsSet('opts:'+tplSig(),{lines:$('lines').checked,key:$('lineKey').value})}
+function save(){
+  const map={};M.forEach(m=>{const c=colOf(m.src);map[m.odoo]=c?(c.x?'⧉'+c.sheet+'::'+(c.isImg?'Pictures':c.h):(c.isImg?'Pictures':c.h)):'—'});
+  const joins={};const usedX=new Set(M.map(m=>colOf(m.src)).filter(c=>c&&c.x).map(c=>c.si));
+  usedX.forEach(si=>{const j=jobs[J].joins[si];if(j&&!j.auto){const mc=cl.cols.find(c=>c.c===j.main);const oh=cz.scan[si].rows.get(cz.scan[si].hdr)||{};if(mc)joins[cz.scan[si].name]={main:mc.h,other:oh[j.other]}}});
+  lsSet(mapKey(),{map,req:M.filter(m=>m.req).map(m=>m.odoo),extra:M.filter(m=>m.extra).map(m=>m.odoo),joins});
+}
+const srcOpts=sel=>{const one=c=>`<option value="${c.c}" ${c.c===sel?'selected':''}>${c.letter?c.letter+' · ':''}${esc(c.h)}${c.isImg?' (pictures)':''}${c.partial?' (not in every sheet)':''}</option>`;
+  const bySheet={};cl.xcols.forEach(c=>(bySheet[c.sheet]||(bySheet[c.sheet]=[])).push(c));
+  return '<option value="">— not imported —</option>'+(Object.keys(bySheet).length?`<optgroup label="${esc(cl.multi?'Chosen sheets':'This sheet')}">`+cl.cols.map(one).join('')+'</optgroup>'+Object.entries(bySheet).map(([n,cs])=>`<optgroup label="From sheet “${esc(n)}” (joined)">`+cs.map(one).join('')+'</optgroup>').join(''):cl.cols.map(one).join(''))};
+const TAGS={auto:'<span class="tag auto">auto</span>',guess:'<span class="tag guess" title="Matched by a similar name: check it">check</span>',saved:'<span class="tag auto">remembered</span>'};
+const KLABEL={num:'number',date:'date',bool:'yes/no',email:'email',phone:'phone',rel:'linked',uniq:'unique',img:'picture',name:'name',code:'code'};
+function renderMap(){
+  $('mapBody').innerHTML=M.map((m,i)=>{const c=colOf(m.src);
+    return `<tr class="${m.src===null?'off':''} ${m.req&&m.src===null?'reqmiss':''}">
+    <td><input class="chk" type="checkbox" data-r="${i}" ${m.req?'checked':''} aria-label="${esc(m.odoo)} is mandatory"></td>
+    <td dir="auto"><b>${esc(m.odoo)}</b>${m.req?'<span class="tag req">mandatory</span>':''}${m.extra?'<span class="tag">added</span>':''}${KLABEL[m.info.k]?`<span class="tag kind" title="Checked as ${KLABEL[m.info.k]}">${KLABEL[m.info.k]}</span>`:''}</td>
+    <td><div class="sel"><select data-s="${i}" dir="auto" aria-label="Client column for ${esc(m.odoo)}">${srcOpts(m.src)}</select>${m.src!==null&&m.auto?TAGS[m.auto]:''}</div></td>
+    <td class="ex" dir="auto">${c?(c.x?`<span class="tag">${esc(c.sheet)}</span> `:'')+esc(c.ex):(m.req?'<span class="miss">mandatory, not matched</span>':'')}</td>
+    <td>${m.extra?`<button class="x" data-x="${i}" aria-label="Remove ${esc(m.odoo)}">×</button>`:''}</td></tr>`}).join('');
+  $('mapBody').querySelectorAll('[data-r]').forEach(el=>el.onchange=()=>{M[+el.dataset.r].req=el.checked;changed()});
+  $('mapBody').querySelectorAll('[data-s]').forEach(el=>el.onchange=()=>{const m=M[+el.dataset.s];const v=el.value===''?null:+el.value;
+    if(v!==null)M.forEach(o=>{if(o!==m&&o.src===v)o.src=null});m.src=v;m.auto=false;changed()});
+  $('mapBody').querySelectorAll('[data-x]').forEach(el=>el.onclick=()=>{M.splice(+el.dataset.x,1);changed()});
+  renderJoins();
+  const used=new Set(M.map(m=>m.src));
+  const left=cl.cols.filter(c=>!used.has(c.c)&&c.filled>0);
+  $('extra').innerHTML=(left.length?'<span class="note">Client columns not used:</span>'+left.map(c=>{const bg=c.isImg?{g:GROUPS.find(x=>x.k==='img')}:bestGroup(c.h);const name=bg?niceLabel(bg.g):c.h;
+    return `<button class="ghost" data-add="${c.c}" data-n="${esc(name)}">+ ${esc(c.h)} → ${esc(name)}</button>`}).join(''):'')+
+    `<span class="note" style="margin-inline-start:auto">Add an Odoo column:</span><input type="text" id="newCol" placeholder="e.g. Barcode or Order Lines/Taxes" dir="auto" style="min-width:220px"><button class="ghost" id="addCol">Add</button>`;
+  $('extra').querySelectorAll('[data-add]').forEach(el=>el.onclick=()=>{const n=el.dataset.n;const ex=M.find(m=>norm(m.odoo)===norm(n));
+    if(ex){ex.src=+el.dataset.add;ex.auto=false}else M.push({odoo:n,src:+el.dataset.add,req:false,extra:true,info:fieldInfo(n),isLine:false});changed()});
+  $('addCol').onclick=()=>{const n=$('newCol').value.trim();if(!n||M.some(m=>m.odoo===n))return;const lp=linePrefix(tplCols());
+    const m={odoo:n,src:null,req:false,extra:true,info:fieldInfo(n),isLine:!!lp&&n.startsWith(lp+'/')};M.push(m);
+    const best=cl.cols.filter(c=>!M.some(x=>x.src===c.c)).map(c=>({c:c.c,s:matchScore(c,m.info,n)})).sort((a,b)=>b.s-a.s)[0];if(best&&best.s>=.6){m.src=best.c;m.auto='guess'}changed()};
+  refresh();
+}
+function changed(){save();renderMap()}
+function renderJoins(){
+  const sis=[...new Set(M.map(m=>colOf(m.src)).filter(c=>c&&c.x).map(c=>c.si))];
+  $('joins').innerHTML=sis.map(si=>{const s=cz.scan[si],j=joinFor(si),oh=s.rows.get(s.hdr)||{};
+    let found=0,keyed=0;if(j){for(const r of cl.all){const k=norm((cl.rows.get(r)||{})[j.main]);if(!k)continue;keyed++;if(lookup(si).map.has(k))found++}}
+    const cols=M.filter(m=>{const c=colOf(m.src);return c&&c.x&&c.si===si}).map(m=>m.odoo);
+    return `<div class="join"><b dir="auto">${esc(cols.join(', '))}</b> <span>from sheet <b dir="auto">${esc(s.name)}</b>, rows matched where</span>
+      <select data-jm="${si}" dir="auto" aria-label="Column of the main sheet">${cl.cols.filter(c=>!c.isImg).map(c=>`<option value="${c.c}" ${j&&j.main===c.c?'selected':''}>${esc(c.h)}</option>`).join('')}</select>
+      <span>=</span>
+      <select data-jo="${si}" dir="auto" aria-label="Column of sheet ${esc(s.name)}">${Object.keys(oh).map(Number).sort((a,b)=>a-b).map(c=>`<option value="${c}" ${j&&j.other===c?'selected':''}>${esc(oh[c])}</option>`).join('')}</select>
+      ${j?`<span class="st ${found===keyed?'ok':'no'}">found for ${found} of ${keyed} rows</span>`:'<span class="st no">no shared column found: pick the two columns that hold the same value</span>'}</div>`}).join('');
+  $('joins').querySelectorAll('[data-jm],[data-jo]').forEach(el=>el.onchange=()=>{const si=+(el.dataset.jm||el.dataset.jo);const box=el.closest('.join');
+    jobs[J].joins[si]={main:+box.querySelector('[data-jm]').value,other:+box.querySelector('[data-jo]').value,rate:1,auto:false};delete cl.lk[si];changed()});
+}
+
+/* ---------- records, documents, cleaning and checks ---------- */
+const isImgM=m=>{const c=colOf(m.src);return !!(c&&c.isImg)};
+const rawVal=(r,m)=>{if(m.src===null)return '';const c=colOf(m.src);if(!c)return '';
+  if(c.isImg)return imgPathOf(r,m)?'[picture]':'';
+  if(c.x){const rn=xRow(r,c);return rn===null?'':((cz.scan[c.si].rows.get(rn)||{})[c.raw]||'')}
+  return (cl.rows.get(r)||{})[m.src]||''};
+function refresh(){
+  const used=M.filter(m=>m.src!==null);used.forEach(m=>m.kind=isImgM(m)?'img':m.info.k);
+  // a record is a row with a picture or a real value in a matched column (skips rows that only hold formulas showing 0)
+  const data=cl.all.filter(r=>used.some(m=>{const v=rawVal(r,m);return v&&v!=='0'}));
+  cl.cell=new Map();const fixes={},bad=[],relVals={};
+  for(const r of data){const row={};for(const m of used){
+    const raw=rawVal(r,m),x=m.kind==='img'?{v:raw}:clean(raw,m.kind,m.odoo);row[m.odoo]=x;
+    if(x.fix)fixes[x.fix]=(fixes[x.fix]||0)+1;
+    if(x.bad)bad.push({r,m:m.odoo,v:raw,why:x.bad});
+    if(m.kind==='rel'&&raw){const k=String(raw).replace(/\s+/g,' ').trim();const mp=relVals[m.odoo]||(relVals[m.odoo]=new Map());mp.set(k,(mp.get(k)||0)+1)}}
+    cl.cell.set(r,row)}
+  // documents with lines: rows sharing a key (or with an empty key under a filled one) form one document
+  cl.grouping=$('lines').checked&&!$('linesWrap').classList.contains('hidden');
+  const key=cl.grouping?used.find(m=>m.odoo===$('lineKey').value):null;
+  cl.groups=[];cl.groupOf=new Map();
+  if(key){const byKey=new Map();let cur=null;
+    for(const r of data){const k=norm(cl.cell.get(r)[key.odoo].v);
+      if(!k&&cur){cur.push(r)}else if(k&&byKey.has(k)){cur=byKey.get(k);cur.push(r)}else{cur=[r];cl.groups.push(cur);if(k)byKey.set(k,cur)}}
+  }else data.forEach(r=>cl.groups.push([r]));
+  cl.groups.forEach((g,i)=>g.forEach(r=>cl.groupOf.set(r,i)));
+  cl.data=cl.groups.flat();cl.first=new Set(cl.groups.map(g=>g[0]));
+  const isHead=m=>!m.isLine;
+  cl.continuation=r=>cl.grouping&&!!key&&!cl.first.has(r);
+  // missing mandatory: header fields only on a document's first row
+  const req=used.filter(m=>m.req);
+  cl.missing=new Map();cl.data.forEach(r=>{const miss=req.filter(m=>!(cl.continuation(r)&&isHead(m))).filter(m=>{if(cl.grouping&&isHead(m))return !cl.groups[cl.groupOf.get(r)].some(x=>cl.cell.get(x)[m.odoo].v);return !cl.cell.get(r)[m.odoo].v}).map(m=>m.odoo);if(miss.length)cl.missing.set(r,miss)});
+  // duplicates on unique columns of the main record (not lines, not the document key)
+  cl.dups=new Map();
+  for(const m of used.filter(m=>isHead(m)&&m!==key&&(m.kind==='uniq'||(m.kind==='name'&&$('dupName').checked)))){const seen=new Map();
+    for(const r of cl.data){if(cl.continuation(r))continue;const v=norm(cl.cell.get(r)[m.odoo].v);if(!v)continue;
+      if(seen.has(v)){if(!cl.dups.has(r))cl.dups.set(r,[]);cl.dups.get(r).push({m:m.odoo,first:seen.get(v),v:cl.cell.get(r)[m.odoo].v})}else seen.set(v,r)}}
+  cl.bad=bad;cl.fixes=fixes;cl.relVals=relVals;cl.key=key;
+  // client columns with data that go nowhere
+  const usedSrc=new Set(M.map(m=>m.src));
+  cl.unused=cl.cols.filter(c=>!usedSrc.has(c.c)&&c.filled>0);
+  // linked values that are not in the Odoo data, and records that already exist in Odoo
+  cl.refOf={};cl.nf=[];cl.nfCell=new Set();cl.exist=new Map();
+  if(REFS.length){
+    for(const m of used.filter(m=>m.kind==='rel')){
+      const vals=new Set(cl.data.map(r=>cl.cell.get(r)[m.odoo].v).filter(Boolean));const ref=pickRef(m,vals,'rel');cl.refOf[m.odoo]=ref;if(!ref)continue;
+      for(const r of cl.data){if(cl.continuation(r)&&!m.isLine)continue;const v=cl.cell.get(r)[m.odoo].v;if(v&&!ref.set.has(norm(v))){cl.nf.push({r,m:m.odoo,v});cl.nfCell.add(r+'|'+m.odoo)}}}
+    for(const m of used.filter(m=>!m.isLine&&(m.kind==='uniq'||m.kind==='name'))){
+      const vals=new Set(cl.data.map(r=>cl.cell.get(r)[m.odoo].v).filter(Boolean));const ref=pickRef(m,vals,m.kind);cl.refOf[m.odoo]=ref;if(!ref)continue;
+      for(const r of cl.data){if(cl.continuation(r))continue;const v=cl.cell.get(r)[m.odoo].v;if(v&&ref.set.has(norm(v))){if(!cl.exist.has(r))cl.exist.set(r,[]);cl.exist.get(r).push({m:m.odoo,v,ref})}}}
+  }
+  cl.nfRows=new Set(cl.nf.map(x=>x.r));
+  const sig={miss:[...cl.missing.keys()].join(',')+'|'+req.map(m=>m.odoo),dup:[...cl.dups.keys()].join(','),bad:bad.map(b=>b.r+b.m).join(','),
+    unused:cl.unused.map(c=>c.c).join(','),nf:cl.nf.map(x=>x.r+x.m+x.v).join(','),exist:[...cl.exist.keys()].join(',')};
+  for(const k in sig)if(sigs[k]!==sig[k]){sigs[k]=sig[k];choice[k]=null}
+  renderIssues();preview();
+}
+// rows to write; skipping a document's first row skips the whole document
+function outRows(){
+  const drop=new Set();
+  if(choice.miss==='skip')cl.missing.forEach((_,r)=>drop.add(r));
+  if(choice.dup==='first')cl.dups.forEach((_,r)=>drop.add(r));
+  if(choice.nf==='skip')cl.nfRows.forEach(r=>drop.add(r));
+  if(choice.exist==='skip')cl.exist.forEach((_,r)=>drop.add(r));
+  const dropG=new Set([...drop].filter(r=>cl.first.has(r)&&cl.grouping).map(r=>cl.groupOf.get(r)));
+  return cl.data.filter(r=>!drop.has(r)&&!dropG.has(cl.groupOf.get(r)))}
+const outVal=(r,m)=>{if(cl.continuation(r)&&!m.isLine)return '';const x=cl.cell.get(r)[m.odoo];if(x.bad&&choice.bad==='clear')return '';if(choice.nf==='clear'&&cl.nfCell.has(r+'|'+m.odoo))return '';return x.v};
+const unmatchedReq=()=>M.filter(m=>m.req&&m.src===null);
+const pending=()=>{const p=[];if(unmatchedReq().length)p.push('unmatched');if(cl.missing.size&&!choice.miss)p.push('miss');if(cl.dups.size&&!choice.dup)p.push('dup');if(cl.bad.length&&!choice.bad)p.push('bad');if(cl.unused.length&&!choice.unused)p.push('unused');if(cl.nf.length&&!choice.nf)p.push('nf');if(cl.exist.size&&!choice.exist)p.push('exist');return p};
+
+function card({id,title,desc,items,more,btns,state,tone,body}){
+  const done=state!=null;
+  return `<div class="ask ${tone||''} ${done?'done':''}" id="iss-${id}"><h3>${esc(title)}</h3>${desc?`<p>${desc}</p>`:''}${items&&items.length?`<ul>${items.join('')}${more?`<li>… and ${more} more</li>`:''}</ul>`:''}${body||''}${btns?`<div class="btns">${btns.map(b=>`<button class="${state===b.v?'':'ghost'}" data-k="${id}" data-v="${b.v}">${esc(b.l)}${state===b.v?' ✓':''}</button>`).join('')}</div>`:''}</div>`;
+}
+function rowHint(r,skip){const bits=M.filter(m=>m.src!==null&&!skip.includes(m.odoo)&&!isImgM(m)).map(m=>[m.odoo,cl.cell.get(r)[m.odoo].v]).filter(x=>x[1]).slice(0,3).map(([k,v])=>esc(k)+': '+esc(v));return bits.length?' · '+bits.join(' · '):''}
+function renderIssues(){
+  const out=outRows(),imgM=M.find(m=>m.src!==null&&isImgM(m));
+  const docs=cl.grouping?new Set(out.map(r=>cl.groupOf.get(r))).size:out.length;
+  $('sRows').textContent=docs;$('sRows').nextElementSibling.textContent=cl.grouping?`documents (${out.length} lines)`:'records to import';
+  $('sImgs').textContent=imgM?out.filter(r=>imgPathOf(r,imgM)).length:0;
+  const html=[];let open=0;
+  const ur=unmatchedReq();
+  if(ur.length){open++;html.push(card({id:'unmatched',title:`Mandatory column${ur.length>1?'s':''} not matched: ${ur.map(m=>m.odoo).join(', ')}`,desc:'Pick a client column for it in the table above, or untick Mandatory.'}))}
+  const n=cl.missing.size,unit=cl.grouping?'row':'record';
+  if(n){if(!choice.miss)open++;const counts={};cl.missing.forEach(l=>l.forEach(f=>counts[f]=(counts[f]||0)+1));
+    html.push(card({id:'miss',state:choice.miss,title:choice.miss==='skip'?`${n} ${unit}${n>1?'s':''} missing mandatory data will be ignored`:choice.miss==='keep'?`${n} ${unit}${n>1?'s':''} missing mandatory data will be kept`:`${n} ${unit}${n>1?'s are':' is'} missing mandatory data. Ignore ${n>1?'them':'it'}?`,
+      desc:esc(Object.entries(counts).map(([f,c])=>`${c} without ${f}`).join(', '))+'. Kept rows may fail or import incomplete in Odoo.'+(cl.grouping?' Ignoring a document’s first row ignores the whole document.':''),
+      items:[...cl.missing].slice(0,150).map(([r,miss])=>`<li dir="auto">${esc(rowLabel(r))} · <b>missing ${esc(miss.join(', '))}</b>${cl.img.has(r)?' · has picture':''}${rowHint(r,miss)}</li>`),more:n>150?n-150:0,
+      btns:[{l:'Ignore them',v:'skip'},{l:'Keep them',v:'keep'}]}))}
+  const d=cl.dups.size;
+  if(d){if(!choice.dup)open++;
+    html.push(card({id:'dup',state:choice.dup,title:choice.dup==='first'?`${d} repeated record${d>1?'s':''} will be left out (first one kept)`:choice.dup==='all'?`${d} repeated record${d>1?'s':''} will be kept`:`${d} record${d>1?'s repeat':' repeats'} a value that should be unique`,
+      desc:'Odoo refuses repeated barcodes, references and IDs, and repeated names usually mean the same record twice.',
+      items:[...cl.dups].slice(0,150).map(([r,l])=>`<li dir="auto">${esc(rowLabel(r))} · ${l.map(x=>`<b>${esc(x.m)} “${esc(x.v)}”</b> already in ${esc(rowLabel(x.first).replace(/^Excel /,''))}`).join(' · ')}</li>`),more:d>150?d-150:0,
+      btns:[{l:'Keep only the first',v:'first'},{l:'Keep all',v:'all'}]}))}
+  const b=cl.bad.length;
+  if(b){if(!choice.bad)open++;
+    html.push(card({id:'bad',state:choice.bad,title:choice.bad==='clear'?`${b} invalid value${b>1?'s':''} will be left empty`:choice.bad==='keep'?`${b} invalid value${b>1?'s':''} will be kept as written`:`${b} value${b>1?'s':''} could not be read`,
+      desc:'These cells are in columns that need a number, a date, an email or yes/no, and could not be fixed automatically. Check “Client dates” under Options if dates are flagged.',
+      items:cl.bad.slice(0,150).map(x=>`<li dir="auto">${esc(rowLabel(x.r))} · ${esc(x.m)}: “${esc(x.v)}” is ${esc(x.why)}</li>`),more:b>150?b-150:0,
+      btns:[{l:'Leave these cells empty',v:'clear'},{l:'Keep as written',v:'keep'}]}))}
+  const un=cl.unused.length;
+  if(un){if(!choice.unused)open++;
+    html.push(card({id:'unused',state:choice.unused,title:choice.unused?`${un} client column${un>1?'s':''} will be left out of the import`:`${un} client column${un>1?'s have':' has'} data with no place in this Odoo template`,
+      desc:'This data will not reach Odoo. Add it with the + buttons under the column table (or type an Odoo field there), or confirm you want to leave it out.',
+      items:cl.unused.map(c=>`<li dir="auto"><b>${esc(c.h)}</b> · ${c.isImg?c.ex:`${c.filled} filled cell${c.filled>1?'s':''}, e.g. “${esc(c.ex)}”`}</li>`),
+      btns:[{l:'Leave them out',v:'out'}]}))}
+  const nf=cl.nf.length;
+  if(nf){if(!choice.nf)open++;const by={};cl.nf.forEach(x=>{(by[x.m]||(by[x.m]=new Map())).set(x.v,((by[x.m]||new Map()).get(x.v)||0)+1)});
+    const rows=cl.nfRows.size;
+    html.push(card({id:'nf',state:choice.nf,title:choice.nf==='skip'?`${rows} row${rows>1?'s':''} with values not in Odoo will be ignored`:choice.nf==='clear'?`${nf} value${nf>1?'s':''} not in Odoo will be left empty`:choice.nf==='keep'?`${nf} value${nf>1?'s':''} not in Odoo will be kept (Odoo will stop on them)`:`${nf} value${nf>1?'s':''} in the client file ${nf>1?'are':'is'} not in your Odoo data`,
+      desc:'Odoo stops the import when a linked value does not exist. Fix them with “use” suggestions or typed names in “Linked values” below, create them in Odoo, or choose what to do with them.',
+      items:Object.entries(by).map(([f,mp])=>`<li dir="auto"><b>${esc(f)}</b> (checked against ${esc(cl.refOf[f].label)}): ${[...mp].slice(0,20).map(([v,c])=>`“${esc(v)}”${c>1?` ×${c}`:''}`).join(' · ')}${mp.size>20?` … +${mp.size-20} more`:''}</li>`),
+      btns:[{l:'Ignore these rows',v:'skip'},{l:'Leave these cells empty',v:'clear'},{l:'Keep as written',v:'keep'}]}))}
+  const ex=cl.exist.size;
+  if(ex){if(!choice.exist)open++;
+    html.push(card({id:'exist',state:choice.exist,title:choice.exist==='skip'?`${ex} record${ex>1?'s':''} already in Odoo will be left out`:choice.exist==='keep'?`${ex} record${ex>1?'s':''} already in Odoo will be imported again`:`${ex} record${ex>1?'s':''} already exist${ex>1?'':'s'} in Odoo`,
+      desc:'Importing them again creates duplicates (or fails on unique barcodes). To update them instead, import with the ID column from an Odoo export.',
+      items:[...cl.exist].slice(0,150).map(([r,l])=>`<li dir="auto">${esc(rowLabel(r))} · ${l.map(x=>`<b>${esc(x.m)} “${esc(x.v)}”</b> is in ${esc(x.ref.file)}`).join(' · ')}</li>`),more:ex>150?ex-150:0,
+      btns:[{l:'Leave them out',v:'skip'},{l:'Import them anyway',v:'keep'}]}))}
+  const xs=[...new Set(M.map(m=>colOf(m.src)).filter(c=>c&&c.x).map(c=>c.si))];
+  for(const si of xs){const j=joinFor(si);if(!j)continue;const miss=cl.data.filter(r=>{if(cl.continuation&&cl.continuation(r))return false;const k=norm((cl.rows.get(r)||{})[j.main]);return k&&!lookup(si).map.has(k)});
+    if(miss.length)html.push(card({id:'join'+si,tone:'info',title:`${miss.length} row${miss.length>1?'s have':' has'} no match in sheet “${cz.scan[si].name}”`,desc:'Their columns from that sheet stay empty. Check the join columns under the column table.',
+      items:miss.slice(0,40).map(r=>`<li dir="auto">${esc(rowLabel(r))} · ${esc((cl.cols.find(c=>c.c===j.main)||{}).h||'')}: “${esc((cl.rows.get(r)||{})[j.main]||'')}”</li>`),more:miss.length>40?miss.length-40:0}))}
+  const fx=Object.entries(cl.fixes),tot=fx.reduce((a,[,c])=>a+c,0);
+  if(fx.length)html.push(card({id:'fix',tone:'info',title:`Fixed automatically: ${tot} cell${tot>1?'s':''}`,desc:esc(fx.map(([k,c])=>`${c} × ${k}`).join(' · '))+'. Arabic digits become 0–9, prices lose currency text and separators, dates become YYYY-MM-DD, extra spaces go.'}));
+  const rv=Object.entries(cl.relVals);
+  if(rv.length){
+    const body=rv.map(([f,mp])=>{const list=[...mp].sort((a,b)=>b[1]-a[1]).slice(0,60);const ref=cl.refOf[f];const m=M.find(x=>x.odoo===f);
+      const nfN=new Set(cl.nf.filter(x=>x.m===f).map(x=>x.v)).size;
+      const sel=REFS.length?`<span class="refsel">checked against <select data-rs="${esc(f)}" aria-label="Odoo data to check ${esc(f)} against"><option value="-1">— don't check —</option>${REFS.map((r,i)=>`<option value="${i}" ${r===ref?'selected':''}>${esc(r.label)}</option>`).join('')}</select></span>`:'';
+      return `<details class="vg" ${rv.length<=3||nfN?'open':''}><summary dir="auto">${esc(f)} · ${mp.size} value${mp.size>1?'s':''}${nfN?` · <span class="st no">${nfN} not in Odoo</span>`:''}</summary>${sel}<table class="vt"><tbody>${list.map(([v,c])=>{
+        const cur=VT[f]&&VT[f][v]!==undefined?VT[f][v]:'';const sg=suggestVal(f,v)||'';const fin=clean(v,m?m.kind:'rel',f).v;
+        let stat='',sug='';if(ref){const ok=ref.set.has(norm(fin));stat=ok?'<span class="st ok">✓ in Odoo</span>':'<span class="st no">✗ not in Odoo</span>';
+          if(!ok){const cs=closest(ref,fin);if(cs)sug=`<button class="ghost sug" data-uf="${esc(f)}" data-uv="${esc(v)}" data-ut="${esc(cs)}">use “${esc(cs)}”</button>`}}
+        return `<tr><td dir="auto">${esc(v)} <span class="note">×${c}</span> ${stat}</td><td><input type="text" dir="auto" data-vf="${esc(f)}" data-vv="${esc(v)}" value="${esc(cur||sg)}" placeholder="${esc(v)} (unchanged)" aria-label="Odoo value for ${esc(v)}">${sug}</td></tr>`}).join('')}</tbody></table>${mp.size>60?`<p class="note">Showing the 60 most used values.</p>`:''}</details>`}).join('');
+    html.push(card({id:'rel',tone:'info',title:REFS.length?'Linked values, checked against your Odoo data':'Linked values: these must already exist in Odoo',desc:(REFS.length?'':'Drop exports of your Odoo data in box 3 to check them automatically. ')+'Odoo links these by name. Type the name Odoo uses where it differs (for example قطعة → Units, مصر → Egypt). Your translations are remembered.',body}))}
+  $('issues').innerHTML=html.join('');$('sWarn').textContent=open;
+  if(jobs[J]){const st=open?`${open} question${open>1?'s':''}`:'ready';if(jobs[J].status!==st){jobs[J].status=st;renderJobs()}}
+  $('issues').querySelectorAll('[data-k]').forEach(el=>el.onclick=()=>{choice[el.dataset.k]=el.dataset.v;renderIssues();preview();$('buildMsg').textContent=''});
+  $('issues').querySelectorAll('[data-vf]').forEach(el=>el.onchange=()=>{const f=el.dataset.vf,v=el.dataset.vv;(VT[f]||(VT[f]={}))[v]=el.value.trim();lsSet('vals',VT);refresh()});
+  $('issues').querySelectorAll('[data-uf]').forEach(el=>el.onclick=()=>{const f=el.dataset.uf;(VT[f]||(VT[f]={}))[el.dataset.uv]=el.dataset.ut;lsSet('vals',VT);refresh()});
+  $('issues').querySelectorAll('[data-rs]').forEach(el=>el.onchange=()=>{REFSEL[el.dataset.rs]=+el.value;refresh()});
+}
+
+async function thumb(path){if(!thumbCache.has(path))thumbCache.set(path,cz.z.file(path).async('blob').then(b=>URL.createObjectURL(b)).catch(()=>''));return thumbCache.get(path)}
+function preview(){
+  const use=M.filter(m=>m.src!==null),data=cl.data;
+  $('prevHead').innerHTML='<tr>'+use.map(m=>`<th dir="auto">${esc(m.odoo)}</th>`).join('')+'</tr>';
+  const badRows=new Set(cl.bad.map(b=>b.r));
+  const flagged=data.filter(r=>cl.missing.has(r)||cl.dups.has(r)||badRows.has(r)||cl.nfRows.has(r)||cl.exist.has(r));
+  // show whole documents so the line layout is visible
+  let show;if(cl.grouping){const gs=[...new Set([...flagged.slice(0,5),...data].map(r=>cl.groupOf.get(r)))];show=[];for(const g of gs){if(show.length>=30)break;show.push(...cl.groups[g])}show=show.slice(0,30)}
+  else{const top=flagged.slice(0,10);show=[...top,...data.filter(r=>!top.includes(r))].slice(0,30)}
+  $('prevNote').textContent=data.length>30?`· 30 of ${data.length} rows${flagged.length?', rows with issues first':''}`:'';
+  const outSet=new Set(outRows());
+  $('prevBody').innerHTML=show.map(r=>{const miss=cl.missing.get(r)||[],dup=(cl.dups.get(r)||[]).map(x=>x.m),cont=cl.continuation(r);
+    return `<tr class="${!outSet.has(r)?'skipped':(miss.length||dup.length?'noname':'')}">`+use.map(m=>{
+      if(isImgM(m)){const ip=imgPathOf(r,m);if(ip)return `<td><img data-p="${esc(ip)}" alt=""></td>`}
+      if(isImgM(m))return`<td class="miss">${miss.includes(m.odoo)?'missing':'no picture'}</td>`;
+      if(cont&&!m.isLine)return `<td class="cont" title="Same document as the row above">${m===cl.key?'↳':''}</td>`;
+      const x=cl.cell.get(r)[m.odoo];if(!x.v&&miss.includes(m.odoo))return '<td class="miss">missing</td>';
+      const cls=[x.v&&!isNaN(x.v)&&m.kind==='num'?'n':'',x.bad||(cl.nfCell&&cl.nfCell.has(r+'|'+m.odoo))?'badv':'',x.fix?'fixv':'',dup.includes(m.odoo)?'dupv':''].join(' ');
+      return `<td dir="auto" class="${cls}" title="${esc(x.bad?x.bad:x.fix?'fixed: '+x.fix:x.v)}">${esc(x.v)}</td>`}).join('')+'</tr>'}).join('');
+  $('prevBody').querySelectorAll('img').forEach(async el=>{el.src=await thumb(el.dataset.p)});
+}
+
+/* ---------- build ---------- */
+async function toBase64(path){
+  const max=+$('size').value,key=path+'|'+max;if(mediaCache.has(key))return mediaCache.get(key);
+  const f=cz.z.file(path);if(!f)return '';let out='';
+  if(!max||!/\.(png|jpe?g|gif|webp|bmp)$/i.test(path))out=/\.(png|jpe?g|gif|webp)$/i.test(path)?await f.async('base64'):'';
+  else{try{const bmp=await createImageBitmap(await f.async('blob'));const k=Math.min(1,max/Math.max(bmp.width,bmp.height));
+    const cv=document.createElement('canvas');cv.width=Math.max(1,Math.round(bmp.width*k));cv.height=Math.max(1,Math.round(bmp.height*k));
+    const g=cv.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,cv.width,cv.height);g.drawImage(bmp,0,0,cv.width,cv.height);
+    out=cv.toDataURL('image/jpeg',0.85).split(',')[1]}catch(e){out=await f.async('base64')}}
+  mediaCache.set(key,out);return out;
+}
+const csvCell=v=>/[",\r\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v;
+async function makeCsv(msg){
+  const use=M.filter(m=>m.src!==null);
+  const data=outRows(),lines=[use.map(m=>csvCell(m.odoo)).join(',')];let bad=0;
+  for(let i=0;i<data.length;i++){const r=data[i];
+    if(i%10===0){msg.textContent=`${jobs.length>1?'“'+jobs[J].name+'”: ':''}writing rows… ${i} of ${data.length}`;await new Promise(requestAnimationFrame)}
+    const cells=[];for(const m of use){
+      if(isImgM(m)){const ip=!(cl.continuation(r)&&!m.isLine)?imgPathOf(r,m):null;const b=ip?await toBase64(ip):'';if(ip&&!b)bad++;cells.push(b)}
+      else cells.push(csvCell(outVal(r,m)))}
+    lines.push(cells.join(','))}
+  const blob=new Blob([($('bom').checked?'﻿':'')+lines.join('\r\n')],{type:'text/csv'});
+  const clean=t=>String(t).replace(/[\\/:*?"<>|]+/g,'-');
+  const part=jobs.length>1?'_'+clean(jobs[J].name):(cl.multi?'':'_'+clean(cz.scan[[...SEL()][0]].name));
+  const name=fileBase+part+'_'+(model?model.id:'odoo')+'_import.csv';
+  return {blob,name,rows:data.length,docs:cl.grouping?new Set(data.map(r=>cl.groupOf.get(r))).size:0,bad};
+}
+function stopForQuestions(msg){const p=pending();if(!p.length)return false;
+  msg.textContent=(jobs.length>1?`Sheet “${jobs[J].name}”: `:'')+(p[0]==='unmatched'?'a mandatory column is not matched yet.':'answer the questions above first ('+p.length+' left).');
+  const el=$('iss-'+p[0]);if(el){el.scrollIntoView({behavior:'smooth',block:'center'});const b=el.querySelector('button');if(b)b.focus({preventScroll:true})}return true}
+async function deliver(blob,name,summary,msg){
+  const dl=window.claude?await Promise.race([window.claude.use('downloads'),new Promise(r=>setTimeout(()=>r(null),1500))]):null;
+  if(dl){msg.textContent=`Ready: ${summary}. Confirm the download…`;
+    try{await dl.save({filename:name,data:blob});msg.textContent=`Saved ${name}: ${summary}.`;return}
+    catch(e){if(e&&e.code==='declined'){msg.textContent='Download cancelled.';return}}}
+  const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=name;a.textContent='Save '+name;a.style.fontWeight='600';
+  document.body.appendChild(a);try{a.click()}catch(e){}a.remove();
+  msg.textContent=`Built ${summary}. If no download started, click: `;
+  const link=a.cloneNode(true);link.href=url;msg.appendChild(link);
+  if(/\.csv$/.test(name)){const cp=document.createElement('button');cp.className='ghost';cp.textContent='Copy CSV text';cp.style.marginInlineStart='12px';
+    cp.onclick=async()=>{try{await navigator.clipboard.writeText(await blob.text());cp.textContent='Copied: paste into Notepad, save as .csv (UTF-8)'}catch(e){cp.textContent='Copy blocked here'}};msg.appendChild(cp)}
+}
+$('go').onclick=async()=>{
+  const btn=$('go'),msg=$('buildMsg');if(stopForQuestions(msg))return;
+  if(!M.some(m=>m.src!==null)){msg.textContent='Match at least one column.';return}
+  btn.disabled=true;
+  try{const r=await makeCsv(msg);const mb=(r.blob.size/1048576).toFixed(1);
+    await deliver(r.blob,r.name,`${r.rows} rows${r.docs?` in ${r.docs} documents`:''}, ${mb} MB${r.bad?`; ${r.bad} picture(s) in a format Odoo can't read were left empty`:''}`,msg)}
+  finally{btn.disabled=false}
+};
+$('goAll').onclick=async()=>{
+  const btn=$('goAll'),msg=$('buildMsg'),start=J;btn.disabled=true;
+  try{const zip=new JSZip();const done=[];
+    for(let j=0;j<jobs.length;j++){if(!jobs[j].inc)continue;
+      if(j!==J)enterJob(j,true);
+      if(stopForQuestions(msg)){$('jobsSec').scrollIntoView({behavior:'smooth'});return}
+      if(!M.some(m=>m.src!==null))continue;
+      const r=await makeCsv(msg);zip.file(r.name,r.blob);done.push(`${jobs[j].name}: ${r.rows}`)}
+    if(J!==start)enterJob(start,true);
+    if(!done.length){msg.textContent='No sheet has matched columns yet.';return}
+    msg.textContent='Packing the zip…';const blob=await zip.generateAsync({type:'blob'});
+    await deliver(blob,fileBase+'_odoo_import.zip',`${done.length} CSV files (${done.join(' · ')} rows), ${(blob.size/1048576).toFixed(1)} MB`,msg);
+  }finally{btn.disabled=false}
+};
+
+}
+
+</script>
+</body>
+</html>
